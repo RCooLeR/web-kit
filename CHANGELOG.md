@@ -3,6 +3,36 @@
 The packages follow semantic versioning and share one version. Before 1.0 a minor version may
 change interfaces; such changes are listed here.
 
+## 0.4.1 (2026-12-05)
+
+- `react-ui`: the focus trap (`useFocusTrap`, as in `Modal`, the `AppShell` menu and the
+  `react-admin` phone menu) keeps Tab inside when the last stop is a radio or `Segmented` group, or
+  follows controls Tab cannot reach: hidden ones, those of a disabled fieldset, `tabindex="-1"`.
+  Editable regions, `summary` and media controls are reachable. A child's `autoFocus` is no longer
+  overridden, and focus still returns to the opener afterwards. A key that a widget inside handled
+  itself (`preventDefault`) no longer closes the dialog.
+- `react-ui`: `Modal` no longer closes on a press on the scrollbar beside a tall dialog, or on
+  another mouse button.
+- `react-ui`: `Segmented` stays reachable by Tab while its value matches no option, and leaves
+  arrows with a modifier, such as Alt+Left, to the browser. `Progress` keeps `aria-valuenow` within
+  its range and leaves it out for a value that is not a number. `Button`, `ButtonLink`, `Input`,
+  `Select` and `TextArea` take `ref`.
+- `react-ui`, `react-admin`: `Field` and `FormTableRow` treat an `error` of `false`, `null` or `""`,
+  as `{problem && "…"}` gives, as no problem instead of marking the control invalid; the same goes
+  for the hint or description.
+- `react-ui`: in `kit.css`, link buttons keep their variant's colours (a primary one takes
+  `--pri-ink`; `danger` and `on` were drawn in the text colour), link buttons in the sidebar and top
+  bar take their ink, toasts appear above the phone tab bar, and HomeLedger's light theme draws a
+  visible focus ring on its sidebar and top bar.
+- `react-admin`: a postbox moved to the top or the bottom keeps keyboard focus.
+- `react-signin`: the single sign-on and link buttons work again when the browser's Back restores
+  the page that left for the issuer; focus follows between the password and the code steps; a code
+  or password that does not fit is announced; the password reveal button no longer reports a pressed
+  state on top of its changing name; a failed start of a link says so instead of blaming the
+  authenticator.
+- `react-i18n`: without a window, as in a server render, `initialLocale` gives the fallback rather
+  than the server process's language.
+
 ## 0.4.0 (2026-11-29)
 
 - `react-signin`: `SignInCard` shows the single sign-on button alone when `GET /session` says
