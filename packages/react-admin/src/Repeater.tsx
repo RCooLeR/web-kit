@@ -79,7 +79,7 @@ export interface RepeaterProps<Row> {
    * that may. Its remove button does nothing, looks disabled, can still be reached and says why.
    */
   removeBlockedReason?: ((row: Row, index: number) => string | undefined) | undefined;
-  /** Makes each block a group named by its title; inline rows are groups already. */
+  /** Makes each block a group named by its rowName; inline rows are groups already. */
   groupRows?: boolean | undefined;
   /** Removing stops at this many rows. */
   min?: number | undefined;
@@ -328,7 +328,7 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
                     invalid={rowInvalid?.(row)}
                     invalidLabel={labels.invalid}
                     actions={tools(row, index)}
-                    group={groupRows}
+                    group={groupRows ? rowName(row, index) : undefined}
                     open={disclosure.isOpen(key)}
                     onToggle={() => disclosure.toggle(key)}
                     onReveal={() => disclosure.setOpen(key, true)}

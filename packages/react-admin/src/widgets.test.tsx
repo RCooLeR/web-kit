@@ -468,7 +468,7 @@ describe("Repeater", () => {
     );
   });
 
-  it("keeps a row it may not remove, says why, and groups blocks by their title", () => {
+  it("keeps a row it may not remove, says why, and groups blocks by their row names", () => {
     const onChange = vi.fn();
     render(
       <Repeater
@@ -477,6 +477,7 @@ describe("Repeater", () => {
         rows={["Hero", "Panels"]}
         rowKey={(row) => row}
         rowName={(row) => row}
+        rowTitle={() => "Banner"}
         onChange={onChange}
         removeBlockedReason={(row) => (row === "Panels" ? "Holds hidden fields" : undefined)}
         renderRow={() => null}

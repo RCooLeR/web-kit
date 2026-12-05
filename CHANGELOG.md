@@ -18,7 +18,8 @@ New in `react-admin`:
 - `Repeater`: `removeBlockedReason` keeps a row the app will not let go. Its remove button does
   nothing, can still be reached and says why.
 - `group` on `CollapsibleRow`, and `groupRows` on `Repeater`, make a whole row, its header tools
-  and its fields, a group named by its title.
+  and its fields, one named group: by the row's title or a given name on a `CollapsibleRow`, by
+  `rowName` in a `Repeater`.
 
 ## 0.4.1 (2026-12-05)
 

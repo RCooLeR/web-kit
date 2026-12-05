@@ -41,8 +41,11 @@ export interface CollapsibleRowProps {
   invalid?: boolean | undefined;
   /** Read out for an invalid row, such as "has errors". */
   invalidLabel?: string | undefined;
-  /** Makes the whole row, header tools and body, a group named by its title. */
-  group?: boolean | undefined;
+  /**
+   * Makes the whole row, header tools and body, a group: true names it by its title, and a text is
+   * its name, for rows whose titles repeat.
+   */
+  group?: boolean | string | undefined;
   id?: string | undefined;
   className?: string | undefined;
 }
@@ -97,7 +100,8 @@ export function CollapsibleRow({
       id={id}
       className={cx("rc-collapse", open && "is-open", invalid && "is-invalid", className)}
       role={group ? "group" : undefined}
-      aria-labelledby={group ? titleId : undefined}
+      aria-label={typeof group === "string" && group !== "" ? group : undefined}
+      aria-labelledby={group === true ? titleId : undefined}
     >
       <div className="rc-collapse-header">
         {handle}

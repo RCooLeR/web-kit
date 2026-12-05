@@ -182,9 +182,10 @@ moves it with Alt+ArrowUp and Alt+ArrowDown, and every move is read out. `Collap
 that opens to its settings, and `useDisclosureSet` holds which are open, with "expand all". Together
 they make `Repeater`: rows the reader adds, orders, copies and removes, as blocks or as one line
 each, within `min` and `max`. Repeaters nest. `removeBlockedReason` keeps a row and says why, and
-`groupRows` makes each block a group named by its title (`group` on a single `CollapsibleRow`). A
-closed row opens by itself when the browser finds a control inside it invalid; `revealRow(element)`
-opens the rows around an element before the app focuses it or scrolls to it.
+`groupRows` makes each block a group named by its `rowName` (a single `CollapsibleRow` takes
+`group`: its title, or a name of your own). A closed row opens by itself when the browser finds a
+control inside it invalid; `revealRow(element)` opens the rows around an element before the app
+focuses it or scrolls to it.
 
 `CardPicker` is a searchable grid of cards with drawings, for kinds of fields or modules. Put it in
 a `Popover` to add at once, or in a `Dialog` with a confirming button. `Snackbar` offers an undo.
