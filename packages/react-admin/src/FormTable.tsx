@@ -12,6 +12,11 @@ export interface FormTableProps {
   className?: string | undefined;
 }
 
+/** Whether a node draws anything: `{problem && "…"}` hands a slot false, which means "none". */
+function hasContent(node: ReactNode): boolean {
+  return node !== undefined && node !== null && typeof node !== "boolean" && node !== "";
+}
+
 export function FormTable({ children, className }: FormTableProps) {
   return <div className={cx("rc-form-table", className)}>{children}</div>;
 }
@@ -42,20 +47,20 @@ export function FormTableRow({
   const id = useId();
   const descriptionId = `${id}-description`;
   const errorId = `${id}-error`;
-  const describedBy = [description !== undefined && descriptionId, error !== undefined && errorId]
-    .filter(Boolean)
-    .join(" ");
+  const described = hasContent(description);
+  const invalid = hasContent(error);
+  const describedBy = [described && descriptionId, invalid && errorId].filter(Boolean).join(" ");
   const control: FieldControl = { id };
   if (describedBy !== "") control["aria-describedby"] = describedBy;
-  if (error !== undefined) control["aria-invalid"] = true;
+  if (invalid) control["aria-invalid"] = true;
   const notes = (
     <>
-      {description !== undefined && (
+      {described && (
         <div className="rc-form-description" id={descriptionId}>
           {description}
         </div>
       )}
-      {error !== undefined && (
+      {invalid && (
         <div className="rc-form-error" id={errorId}>
           {error}
         </div>
@@ -65,7 +70,7 @@ export function FormTableRow({
   if (group) {
     return (
       <fieldset
-        className={cx("rc-form-row", error !== undefined && "is-invalid", className)}
+        className={cx("rc-form-row", invalid && "is-invalid", className)}
         aria-describedby={describedBy || undefined}
         disabled={disabled}
       >
@@ -78,7 +83,7 @@ export function FormTableRow({
     );
   }
   return (
-    <div className={cx("rc-form-row", error !== undefined && "is-invalid", className)}>
+    <div className={cx("rc-form-row", invalid && "is-invalid", className)}>
       <div className="rc-form-label">
         <label htmlFor={id}>{label}</label>
       </div>

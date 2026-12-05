@@ -489,6 +489,24 @@ describe("PostBox", () => {
     });
   });
 
+  it("keeps focus on a box moved to the end, where the used button disables itself", () => {
+    const boxes = [
+      { id: "seo", title: "SEO", render: () => "seo body" },
+      { id: "fields", title: "Fields", render: () => "fields body" },
+    ];
+    function Column() {
+      return <PostBoxes boxes={boxes} state={usePostBoxLayout()} />;
+    }
+    render(<Column />);
+    const up = screen.getByRole("button", { name: "Move Fields box up" });
+    up.focus();
+    fireEvent.click(up);
+    expect(up.hasAttribute("disabled")).toBe(true);
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Move Fields box down" }),
+    );
+  });
+
   it("leaves hidden boxes out", () => {
     const { result } = renderHook(() => usePostBoxLayout({ initial: { hidden: ["fields"] } }));
     render(
@@ -506,6 +524,20 @@ describe("PostBox", () => {
 });
 
 describe("FormTable", () => {
+  it("treats a false problem as none", () => {
+    const problem: string | false = false;
+    render(
+      <FormTable>
+        <FormTableRow label="Title" error={problem}>
+          {(control) => <input {...control} />}
+        </FormTableRow>
+      </FormTable>,
+    );
+    const field = screen.getByRole("textbox", { name: "Title" });
+    expect(field.hasAttribute("aria-invalid")).toBe(false);
+    expect(document.querySelector(".is-invalid, .rc-form-error")).toBeNull();
+  });
+
   it("labels controls and points them at their description and error", () => {
     render(
       <FormTable>

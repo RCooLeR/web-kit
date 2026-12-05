@@ -2,7 +2,7 @@
 // hidden through screen options. PostBox draws one box; PostBoxes draws a column of them in the
 // reader's order; usePostBoxLayout keeps that order, the collapsed and the hidden boxes, and can
 // remember them in the browser under a key the app chooses.
-import { useCallback, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cx } from "@rcooler/react-ui";
 
@@ -72,6 +72,20 @@ export function PostBox({
   const generated = useId();
   const bodyId = `${id ?? generated}-body`;
   const showMove = movable === true || onMoveUp !== undefined || onMoveDown !== undefined;
+  const upRef = useRef<HTMLButtonElement>(null);
+  const downRef = useRef<HTMLButtonElement>(null);
+  const movedBy = useRef<"up" | "down" | null>(null);
+  // A box that reaches the top or the bottom disables the button just used, and the browser drops
+  // its focus: it goes to the other move button, so a keyboard user stays on the box.
+  useEffect(() => {
+    const direction = movedBy.current;
+    if (direction === null) return;
+    movedBy.current = null;
+    const used = direction === "up" ? upRef.current : downRef.current;
+    const other = direction === "up" ? downRef.current : upRef.current;
+    const focused = document.activeElement;
+    if (used?.disabled && (focused === used || focused === document.body)) other?.focus();
+  });
   return (
     <section
       id={id}
@@ -84,20 +98,28 @@ export function PostBox({
         {showMove && (
           <>
             <button
+              ref={upRef}
               type="button"
               className="rc-postbox-handle"
               aria-label={labels.moveUp(title)}
               disabled={!onMoveUp}
-              onClick={onMoveUp}
+              onClick={() => {
+                movedBy.current = "up";
+                onMoveUp?.();
+              }}
             >
               <Chevron up />
             </button>
             <button
+              ref={downRef}
               type="button"
               className="rc-postbox-handle"
               aria-label={labels.moveDown(title)}
               disabled={!onMoveDown}
-              onClick={onMoveDown}
+              onClick={() => {
+                movedBy.current = "down";
+                onMoveDown?.();
+              }}
             >
               <Chevron up={false} />
             </button>

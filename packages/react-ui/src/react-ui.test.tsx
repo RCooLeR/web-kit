@@ -7,6 +7,7 @@ import { DataTable, sortRows, type Column } from "./DataTable.js";
 import { ErrorBoundary } from "./ErrorBoundary.js";
 import { Modal } from "./Modal.js";
 import { MAX_TOASTS, ToastProvider, enqueue, useToasts } from "./toasts.js";
+import { focusableChildren } from "./useFocusTrap.js";
 
 afterEach(() => {
   cleanup();
@@ -166,6 +167,105 @@ describe("Modal", () => {
     if (!backdrop) throw new Error("no modal element");
     fireEvent.mouseDown(backdrop);
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  function press(backdrop: Element, offsetX: number, button = 0) {
+    const event = new MouseEvent("mousedown", { bubbles: true, button });
+    Object.defineProperty(event, "offsetX", { value: offsetX });
+    fireEvent(backdrop, event);
+  }
+
+  it("stays open for another button and for a press on the backdrop's scrollbar", () => {
+    const onClose = vi.fn();
+    render(
+      <Modal open title="Edit" closeLabel="Close" onClose={onClose}>
+        <p>tall</p>
+      </Modal>,
+    );
+    const backdrop = document.querySelector(".dlg-bg");
+    if (!backdrop) throw new Error("no modal element");
+    Object.defineProperty(backdrop, "clientWidth", { value: 385 });
+    press(backdrop, 395);
+    press(backdrop, 10, 2);
+    expect(onClose).not.toHaveBeenCalled();
+    press(backdrop, 10);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves focus on an autoFocus control and still gives it back to the opener", async () => {
+    vi.useFakeTimers();
+    function Focused() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Rename
+          </button>
+          <Modal open={open} title="Rename" closeLabel="Close" onClose={() => setOpen(false)}>
+            <input aria-label="New name" autoFocus />
+          </Modal>
+        </>
+      );
+    }
+    render(<Focused />);
+    const opener = screen.getByRole("button", { name: "Rename" });
+    opener.focus();
+    fireEvent.click(opener);
+    await act(() => vi.runAllTimersAsync());
+    expect(document.activeElement).toBe(screen.getByLabelText("New name"));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it("keeps Tab inside when the last stop is a radio group or follows unreachable controls", () => {
+    render(
+      <Modal open title="Filter" closeLabel="Close" onClose={() => undefined}>
+        <div role="textbox" aria-label="Notes" contentEditable suppressContentEditableWarning />
+        <input type="radio" name="size" aria-label="Small" defaultChecked />
+        <input type="radio" name="size" aria-label="Large" />
+        <fieldset disabled>
+          <button type="button">Saving</button>
+        </fieldset>
+        <div hidden>
+          <button type="button">Hidden</button>
+        </div>
+        <button type="button" tabIndex={-1}>
+          Skipped
+        </button>
+        <input type="hidden" />
+      </Modal>,
+    );
+    const close = screen.getByRole("button", { name: "Close" });
+    const small = screen.getByLabelText("Small");
+    const stops = focusableChildren(screen.getByRole("dialog"));
+    expect(stops.map((element) => element.getAttribute("aria-label"))).toEqual([
+      "Close",
+      "Notes",
+      "Small",
+      "Large",
+    ]);
+    small.focus();
+    expect(fireEvent.keyDown(small, { key: "Tab" })).toBe(false);
+    expect(document.activeElement).toBe(close);
+    expect(fireEvent.keyDown(close, { key: "Tab", shiftKey: true })).toBe(false);
+    expect(document.activeElement).toBe(small);
+    // Inside the dialog the browser moves focus itself.
+    const notes = screen.getByRole("textbox", { name: "Notes" });
+    notes.focus();
+    expect(fireEvent.keyDown(notes, { key: "Tab" })).toBe(true);
+  });
+
+  it("leaves a key to the widget inside that used it", () => {
+    const onClose = vi.fn();
+    render(
+      <Modal open title="Pick" closeLabel="Close" onClose={onClose}>
+        <input aria-label="Search" onKeyDown={(event) => event.preventDefault()} />
+      </Modal>,
+    );
+    fireEvent.keyDown(screen.getByLabelText("Search"), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   function Nested({

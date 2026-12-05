@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppShell, type NavGroup, type SignOut } from "./AppShell.js";
@@ -428,6 +428,61 @@ describe("parts", () => {
     expect(document.activeElement).toBe(retry);
     fireEvent.click(screen.getByRole("radio", { name: "Недоставлені" }));
     expect(screen.getByRole("radio", { name: "Недоставлені" }).className).toBe("btn on");
+  });
+
+  it("keeps an unset segmented choice reachable and leaves modified arrows to the browser", () => {
+    const onChange = vi.fn();
+    render(
+      <Segmented
+        label="Стан"
+        value=""
+        onChange={onChange}
+        options={[
+          { value: "all", label: "Усі" },
+          { value: "dead", label: "Недоставлені" },
+        ]}
+      />,
+    );
+    const group = screen.getByRole("radiogroup", { name: "Стан" });
+    expect(screen.getAllByRole("radio").map((radio) => radio.tabIndex)).toEqual([0, -1]);
+    fireEvent.keyDown(group, { key: "ArrowLeft", altKey: true });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(group, { key: "ArrowLeft" });
+    expect(onChange).toHaveBeenLastCalledWith("dead");
+  });
+
+  it("treats a false or empty problem as none", () => {
+    const problem: string | false = false;
+    render(
+      <Field label="Токен" hint="" error={problem}>
+        {(control) => <Input {...control} />}
+      </Field>,
+    );
+    const input = screen.getByLabelText("Токен");
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+    expect(input.hasAttribute("aria-describedby")).toBe(false);
+    expect(document.querySelector(".err, .hint")).toBeNull();
+  });
+
+  it("keeps progress within its range and leaves an unknown value unsaid", () => {
+    render(
+      <>
+        <Progress label="over" value={120} />
+        <Progress label="unknown" value={Number.NaN} />
+      </>,
+    );
+    expect(screen.getByRole("progressbar", { name: "over" }).getAttribute("aria-valuenow")).toBe(
+      "100",
+    );
+    expect(screen.getByRole("progressbar", { name: "unknown" }).hasAttribute("aria-valuenow")).toBe(
+      false,
+    );
+  });
+
+  it("hands its control to a ref", () => {
+    const ref = createRef<HTMLInputElement>();
+    render(<Input ref={ref} aria-label="Назва" />);
+    expect(ref.current).toBe(screen.getByLabelText("Назва"));
   });
 
   it("draws a row grid with its header, right-aligned numbers and an empty state", () => {

@@ -3,16 +3,13 @@
 import {
   useId,
   useRef,
-  type AnchorHTMLAttributes,
-  type ButtonHTMLAttributes,
+  type ComponentPropsWithRef,
   type CSSProperties,
-  type InputHTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
-  type SelectHTMLAttributes,
-  type TextareaHTMLAttributes,
 } from "react";
 
+import { hasContent } from "./content.js";
 import { Icon, IconBadge, cx, toneClass, toneColor, type Tone } from "./Icon.js";
 import type { IconName } from "./icons.js";
 
@@ -103,7 +100,7 @@ function buttonClass(
   return cx("btn", variant && variantClass[variant], square && "sq", on && "on", className);
 }
 
-export type ButtonProps = ButtonLook & ButtonHTMLAttributes<HTMLButtonElement>;
+export type ButtonProps = ButtonLook & ComponentPropsWithRef<"button">;
 
 /** A 44 px button (kit.css .btn); type="button" unless told otherwise. */
 export function Button({
@@ -128,7 +125,7 @@ export function Button({
   );
 }
 
-export type ButtonLinkProps = ButtonLook & AnchorHTMLAttributes<HTMLAnchorElement>;
+export type ButtonLinkProps = ButtonLook & ComponentPropsWithRef<"a">;
 
 /** A link that looks like a button. */
 export function ButtonLink({
@@ -161,6 +158,7 @@ export function Row({ first, className, children }: RowProps) {
 }
 
 export interface ProgressProps {
+  /** The amount done, kept within 0 and max; a value that is not a number reads as unknown. */
   value: number;
   max?: number;
   /** What is measured, for assistive technology. */
@@ -172,15 +170,17 @@ export interface ProgressProps {
 
 /** A progress bar (kit.css .pb). */
 export function Progress({ value, max = 100, label, valueText, className }: ProgressProps) {
-  const share = max > 0 ? Math.min(Math.max(value / max, 0), 1) : 0;
+  const top = max > 0 ? max : 0;
+  const now = Number.isFinite(value) ? Math.min(Math.max(value, 0), top) : undefined;
+  const share = now !== undefined && top > 0 ? now / top : 0;
   return (
     <div
       className={cx("pb", className)}
       role="progressbar"
       aria-label={label}
       aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={value}
+      aria-valuemax={top}
+      aria-valuenow={now}
       aria-valuetext={valueText}
     >
       <span style={{ width: `${(share * 100).toFixed(1)}%` }} />
@@ -209,22 +209,22 @@ export function Field({ label, hint, error, className, children }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
-  const describedBy = [hint !== undefined && hintId, error !== undefined && errorId]
-    .filter(Boolean)
-    .join(" ");
+  const hinted = hasContent(hint);
+  const invalid = hasContent(error);
+  const describedBy = [hinted && hintId, invalid && errorId].filter(Boolean).join(" ");
   const control: FieldControl = { id };
   if (describedBy !== "") control["aria-describedby"] = describedBy;
-  if (error !== undefined) control["aria-invalid"] = true;
+  if (invalid) control["aria-invalid"] = true;
   return (
     <div className={cx("fld", className)}>
       <label htmlFor={id}>{label}</label>
       {children(control)}
-      {hint !== undefined && (
+      {hinted && (
         <div id={hintId} className="hint">
           {hint}
         </div>
       )}
-      {error !== undefined && (
+      {invalid && (
         <div id={errorId} className="err">
           {error}
         </div>
@@ -234,17 +234,17 @@ export function Field({ label, hint, error, className, children }: FieldProps) {
 }
 
 /** A text input in the kit's look (kit.css .in). */
-export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+export function Input({ className, ...rest }: ComponentPropsWithRef<"input">) {
   return <input className={cx("in", className)} {...rest} />;
 }
 
 /** A select in the kit's look. */
-export function Select({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({ className, ...rest }: ComponentPropsWithRef<"select">) {
   return <select className={cx("in", className)} {...rest} />;
 }
 
 /** A text area in the kit's look. */
-export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+export function TextArea({ className, ...rest }: ComponentPropsWithRef<"textarea">) {
   return <textarea className={cx("in", className)} {...rest} />;
 }
 
@@ -269,6 +269,9 @@ export function Segmented<Value extends string>({
   className,
 }: SegmentedProps<Value>) {
   const group = useRef<HTMLDivElement>(null);
+  const chosenIndex = options.findIndex((option) => option.value === value);
+  // While the value matches no option, the first one keeps the group in the Tab order.
+  const stop = Math.max(chosenIndex, 0);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const step =
       event.key === "ArrowRight" || event.key === "ArrowDown"
@@ -276,14 +279,23 @@ export function Segmented<Value extends string>({
         : event.key === "ArrowLeft" || event.key === "ArrowUp"
           ? -1
           : 0;
-    if (step === 0 || options.length === 0) return;
+    // With a modifier the arrows belong to the browser, such as Alt+Left for "back".
+    if (step === 0 || options.length === 0 || event.altKey || event.ctrlKey || event.metaKey)
+      return;
     event.preventDefault();
-    const index = options.findIndex((option) => option.value === value);
-    const next = options[(index + step + options.length) % options.length];
+    const buttons = Array.from(group.current?.querySelectorAll("button") ?? []);
+    const focused = buttons.findIndex((button) => button === document.activeElement);
+    const from = focused >= 0 ? focused : chosenIndex;
+    const to =
+      from < 0
+        ? step > 0
+          ? 0
+          : options.length - 1
+        : (from + step + options.length) % options.length;
+    const next = options[to];
     if (!next) return;
     onChange(next.value);
-    const buttons = group.current?.querySelectorAll<HTMLButtonElement>("button");
-    buttons?.[options.indexOf(next)]?.focus();
+    buttons[to]?.focus();
   };
   return (
     <div
@@ -293,7 +305,7 @@ export function Segmented<Value extends string>({
       aria-label={label}
       onKeyDown={move}
     >
-      {options.map((option) => {
+      {options.map((option, index) => {
         const chosen = option.value === value;
         return (
           <button
@@ -301,7 +313,7 @@ export function Segmented<Value extends string>({
             type="button"
             role="radio"
             aria-checked={chosen}
-            tabIndex={chosen ? 0 : -1}
+            tabIndex={index === stop ? 0 : -1}
             className={cx("btn", chosen && "on")}
             onClick={() => onChange(option.value)}
           >

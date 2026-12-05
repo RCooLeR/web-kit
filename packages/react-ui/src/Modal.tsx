@@ -1,6 +1,7 @@
 // A modal dialog in the kit's look: focus kept inside while open, Escape and the backdrop close it.
 import { useId, useRef, type ReactNode } from "react";
 
+import { hasContent } from "./content.js";
 import { Icon, cx } from "./Icon.js";
 import { useFocusTrap } from "./useFocusTrap.js";
 
@@ -30,8 +31,13 @@ export function Modal({ open, title, onClose, children, footer, size, closeLabel
       className="dlg-bg"
       role="presentation"
       onMouseDown={(event) => {
-        // Only a press on the backdrop itself closes; a drag that ends outside the panel does not.
-        if (event.target === event.currentTarget) onClose();
+        // Only a primary press on the backdrop itself closes: not a drag that ends outside the
+        // panel, and not a press on the scrollbar the backdrop grows beside a tall dialog.
+        const backdrop = event.currentTarget;
+        if (event.target !== backdrop || event.button !== 0) return;
+        const { offsetX } = event.nativeEvent;
+        if (backdrop.clientWidth > 0 && (offsetX < 0 || offsetX >= backdrop.clientWidth)) return;
+        onClose();
       }}
     >
       <div
@@ -51,7 +57,7 @@ export function Modal({ open, title, onClose, children, footer, size, closeLabel
           </button>
         </div>
         <div>{children}</div>
-        {footer !== undefined && <div className="dlg-ft">{footer}</div>}
+        {hasContent(footer) && <div className="dlg-ft">{footer}</div>}
       </div>
     </div>
   );
