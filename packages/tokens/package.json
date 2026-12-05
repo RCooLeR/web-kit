@@ -1,6 +1,6 @@
 {
   "name": "@rcooler/tokens",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "A theme as Bootstrap 5 variable overrides, light and dark, with a JSON export.",
   "license": "MIT",
   "type": "module",

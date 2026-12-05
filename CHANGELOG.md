@@ -3,6 +3,22 @@
 The packages follow semantic versioning and share one version. Before 1.0 a minor version may
 change interfaces; such changes are listed here.
 
+## 0.4.2 (2026-12-05)
+
+Nothing is removed or renamed.
+
+New in `react-admin`:
+
+- A closed `CollapsibleRow`, also as a `Repeater` block, opens when the browser finds a control
+  inside it invalid, outer rows first, so the control takes focus and its message can show. It
+  opens through `onToggle`.
+- `revealRow(element)` opens the closed rows around an element, so the app can focus it right
+  after.
+- `Repeater`: `removeBlockedReason` keeps a row the app will not let go. Its remove button does
+  nothing, can still be reached and says why.
+- `group` on `CollapsibleRow`, and `groupRows` on `Repeater`, make a whole row, its header tools
+  and its fields, a group named by its title.
+
 ## 0.4.1 (2026-12-05)
 
 Nothing is removed or renamed.
