@@ -21,7 +21,7 @@ promise yet. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 | `@rcooler/http` | `fetch` with a timeout, `ApiError` with stable codes, answers checked by a schema (any `safeParse`, for example zod) | none |
 | `@rcooler/webpush` | Subscribe, resubscribe after a server key change, and the service worker handlers (`@rcooler/webpush/worker`): show the message with its buttons, open the page, hand an answer button's token to the app | none |
 | `@rcooler/react-ui` | The shared look: `kit.css` (tokens, dark by default), `AppShell` (sidebar, grouped navigation with counters, language and theme switches, optional cockpit link and sign-out; a top bar with a menu panel at phone width), the parts (`Card`, `Stat`, `Chip`, `Button`, `Row`, `Progress`, `Field`, `Segmented`, `CheckLine`, `MasterDetail`, `Tabs`, `Plate`, `RowGrid`), the icon set, `Modal` with a focus trap, toasts, a sortable `DataTable`, `ErrorBoundary` | React 19.3 (peer) |
-| `@rcooler/react-admin` | Admin screens in the familiar publishing-dashboard layout: `AdminLayout` (top bar, menu, phone panel), `AdminMenu` (sections with submenus, flyouts, folded), `ScreenHeader` with a page action, `Notice`, `ListTable` with `ListViews`, `ListSearch`, `BulkActions`, `Pagination` and `useListSelection`, `PostBox` and `PostBoxes` with `usePostBoxLayout`, `FormTable`, `ScreenOptions`, `NavTabs`; `admin.css` | React 19.3 (peer), `@rcooler/react-ui` |
+| `@rcooler/react-admin` | Admin screens in the familiar publishing-dashboard layout: `AdminLayout` (top bar, menu, phone panel), `AdminMenu` (sections with submenus, flyouts, folded), `ScreenHeader` with a page action, `Notice`, `ListTable` with `ListViews`, `ListSearch`, `BulkActions`, `Pagination` and `useListSelection`, `PostBox` and `PostBoxes` with `usePostBoxLayout`, `FormTable`, `ScreenOptions`, `NavTabs`, and editing controls: `SegmentedControl`, `Switch`, `InputGroup`, `SortableList`, `CollapsibleRow` with `useDisclosureSet`, `Repeater`, `TabPanels`, `CardPicker`, `Popover`, `Dialog`, `Snackbar`; `admin.css` | React 19.3 (peer), `@rcooler/react-ui` |
 | `@rcooler/react-signin` | The shared sign-in on one backend API: `SignInCard` (password, authenticator code, single sign-on with a passive check), `SecurityPanel` (authenticator app with a QR code, the single sign-on link), `createSignInApi`, the callback's result, English and Ukrainian texts; `signin.css` | React 19.3 (peer), `@rcooler/react-ui`, `@rcooler/http`, `uqr` |
 | `@rcooler/react-i18n` | `createI18n(dictionaries)`: a provider and a hook that give components the translator and a language switch | React 19.3 (peer), `@rcooler/i18n-core` |
 
@@ -140,6 +140,8 @@ properties fall back to Bootstrap's variables where one fits, then to neutral de
 | `--rc-admin-menu-bg`, `-ink`, `-muted`, `-sub`, `-current`, `-current-ink`, `-hover`, `-focus` | The menu, its submenus and current entry |
 | `--rc-admin-badge-bg`, `--rc-admin-badge-ink`, `--rc-admin-bar-bg`, `--rc-admin-bar-ink` | Menu counts, the top bar |
 | `--rc-admin-menu-width`, `--rc-admin-menu-folded-width`, `--rc-admin-bar-height`, `--rc-admin-content-padding` | Sizes (220 px, 56 px, 44 px, `0 24px 40px`) |
+| `--rc-admin-popover-width`, `--rc-admin-card-width`, `--rc-admin-row-gap` | A popover (440 px), the narrowest picker card (120 px), the space between sortable rows (8 px) |
+| `--rc-admin-snackbar-bg`, `--rc-admin-snackbar-ink` | The message at the foot of the screen; unset, the text colour behind surface-coloured text |
 
 ```tsx
 import "@rcooler/react-admin/admin.css";
@@ -165,7 +167,45 @@ theirs on hover or keyboard focus; folded (by choice, or between 761 and 960 px)
 icons, and at 760 px and below it opens from the top bar as a panel with every submenu open. A list
 table at phone width keeps its primary column and a button per row that shows the other columns.
 Texts come from the app; the English defaults (`defaultListTableLabels`, `defaultPaginationLabels`,
-`defaultPostBoxLabels` and the `label` props) are there for tests and prototypes.
+`defaultPostBoxLabels`, `defaultSortableLabels`, `defaultRepeaterLabels` and the `label` props) are
+there for tests and prototypes.
+
+### Editing screens
+
+`SegmentedControl` is one choice out of a few (real radio buttons), `Switch` an on/off control with
+a caption for each state, and `InputGroup` puts a unit or a currency beside an input. `ListTable`
+opens rows with `detail` (under the row, or in its place with `replace`) and takes a `panel` above
+the rows; `TabPanels` are tabs inside such a detail.
+
+Ordered content is a `SortableList`: a handle on each row drags it with a pointer or a finger and
+moves it with Alt+ArrowUp and Alt+ArrowDown, and every move is read out. `CollapsibleRow` is a row
+that opens to its settings, and `useDisclosureSet` holds which are open, with "expand all". Together
+they make `Repeater`: rows the reader adds, orders, copies and removes, as blocks or as one line
+each, within `min` and `max`. Repeaters nest.
+
+`CardPicker` is a searchable grid of cards with drawings, for kinds of fields or modules. Put it in
+a `Popover` to add at once, or in a `Dialog` with a confirming button. `Snackbar` offers an undo.
+
+```tsx
+<Repeater
+  label={t("modules")} rows={modules} rowKey={(row) => row.id} rowName={(row) => row.title}
+  onChange={setModules} duplicateRow={copyModule} insertBetween
+  renderAdd={(insert, position) => <AddModule onPick={(kind) => insert(newModule(kind))} />}
+  renderRow={(row, { update }) => <ModuleFields row={row} onChange={update} />}
+  onRemove={offerUndo}
+/>
+
+// Inside AddModule:
+const anchor = useRef<HTMLButtonElement>(null);
+<button ref={anchor} type="button" onClick={() => setOpen(true)}>{t("addModule")}</button>
+<Popover open={open} onClose={() => setOpen(false)} anchorRef={anchor} label={t("addModule")}>
+  <CardPicker label={t("modules")} searchLabel={t("search")} autoFocus options={kinds}
+    onSelect={(kind) => { setOpen(false); onPick(kind); }} />
+</Popover>
+```
+
+These controls are drawn by `admin.css`. The parts of `@rcooler/react-ui` (`Segmented`, `Modal` and
+the rest) are drawn by `kit.css`, so an admin app that does not load `kit.css` uses these.
 
 ## Sign-in
 

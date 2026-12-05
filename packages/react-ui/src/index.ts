@@ -11,6 +11,7 @@ export type {
   NavItem,
   PhoneTabs,
 } from "./AppShell.js";
+export { pressedBackdrop } from "./backdrop.js";
 export { Icon, IconBadge, cx, toneClass, toneColor } from "./Icon.js";
 export type { IconBadgeProps, IconProps, Tone } from "./Icon.js";
 export { iconNames, icons } from "./icons.js";

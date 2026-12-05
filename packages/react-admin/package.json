@@ -1,7 +1,7 @@
 {
   "name": "@rcooler/react-admin",
   "version": "0.4.1",
-  "description": "Admin screen patterns in the familiar publishing-dashboard layout: the admin layout and menu with submenus, screen header, notices, list table with its parts, postboxes, form table and screen options.",
+  "description": "Admin screens in the familiar publishing-dashboard layout: menu, screen header, notices, list table, postboxes, form table, and editing controls such as sortable lists, repeaters, pickers, popovers and dialogs.",
   "license": "MIT",
   "type": "module",
   "sideEffects": [

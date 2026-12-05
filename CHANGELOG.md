@@ -5,6 +5,34 @@ change interfaces; such changes are listed here.
 
 ## 0.4.1 (2026-12-05)
 
+Nothing is removed or renamed.
+
+New in `react-admin`, styled by `admin.css`:
+
+- Editing controls: `SegmentedControl`, `Switch` (with a caption for each state) and `InputGroup`
+  (text before or after an input).
+- Ordered rows: `SortableList` (drag by a handle, or Alt+ArrowUp and Alt+ArrowDown, with each move
+  read out), `CollapsibleRow`, `useDisclosureSet` ("expand all", optionally remembered) and
+  `Repeater` (add, insert, order, copy and remove rows as blocks or lines, with limits; repeaters
+  nest).
+- Picking and overlays: `CardPicker` (a searchable, grouped grid of cards with drawings), `Popover`,
+  `Dialog` and `Snackbar` (a message with one action, such as undo).
+- `TabPanels`, tabs that switch a panel in place, and on `ListTable` the props `detail` (a row's
+  detail under it or in its place) and `panel` (across the table, above the rows).
+- In Bootstrap's dark scheme the unset washes, rails, selections and notices take dark fallbacks
+  instead of light ones.
+
+New in `react-ui`: `pressedBackdrop`, the rule a dialog's backdrop closes by. `useFocusTrap` no
+longer takes focus back when it has moved outside the panel by the time it closes.
+
+Fixed:
+
+- `react-admin`: a group row's title in `FormTable` is no longer drawn large by Bootstrap's `legend`
+  rules; pagination keeps keyboard focus when the next or previous button disables itself at an end;
+  `usePostBoxLayout` reads the layout of a changed `storageKey` without a remount, as `useTheme` of
+  `react-ui` does for its theme.
+- `react-signin`: focus goes into the authenticator setup when it opens and back to its start button
+  when it is cancelled or has expired.
 - `react-ui`: the focus trap (`useFocusTrap`, as in `Modal`, the `AppShell` menu and the
   `react-admin` phone menu) keeps Tab inside when the last stop is a radio or `Segmented` group, or
   follows controls Tab cannot reach: hidden ones, those of a disabled fieldset, `tabindex="-1"`.

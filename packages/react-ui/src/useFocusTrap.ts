@@ -83,8 +83,8 @@ function focusedElement(): HTMLElement | null {
  * While `open`: moves focus into the panel, unless something inside took it already (autoFocus),
  * keeps Tab and Shift+Tab inside it, and calls `onClose` on Escape. A key that a widget inside
  * used itself (`preventDefault`) is left to it. When it closes, focus returns to the element that
- * had it before. With dialogs open on top of each other, only the one opened last does any of
- * this.
+ * had it before, unless it has already moved elsewhere outside the panel. With dialogs open on top
+ * of each other, only the one opened last does any of this.
  */
 export function useFocusTrap(
   open: boolean,
@@ -139,7 +139,10 @@ export function useFocusTrap(
       window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", onKeyDown);
       openTraps.splice(openTraps.indexOf(trap), 1);
-      previouslyFocused?.focus();
+      // Focus goes back unless it moved on already: a press elsewhere closed a popover, or the app
+      // focused what the dialog just made.
+      const now = document.activeElement;
+      if (!now || now === document.body || panel.contains(now)) previouslyFocused?.focus();
     };
   }, [open, panelRef]);
 }

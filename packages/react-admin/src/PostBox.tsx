@@ -189,23 +189,25 @@ export function usePostBoxLayout(options?: {
   initial?: Partial<PostBoxLayout> | undefined;
 }): PostBoxLayoutState {
   const storageKey = options?.storageKey;
-  const [layout, setLayout] = useState<PostBoxLayout>(() =>
-    readLayout(storageKey, { ...emptyLayout, ...options?.initial }),
-  );
+  const read = () => readLayout(storageKey, { ...emptyLayout, ...options?.initial });
+  const [held, setHeld] = useState(() => ({ storageKey, layout: read() }));
+  // Another key, such as another content type's edit screen, has a layout of its own.
+  if (held.storageKey !== storageKey) setHeld({ storageKey, layout: read() });
+  const { layout } = held;
   const update = useCallback(
     (change: (previous: PostBoxLayout) => PostBoxLayout) =>
-      setLayout((previous) => {
-        const next = change(previous);
-        if (storageKey) {
+      setHeld((previous) => {
+        const next = change(previous.layout);
+        if (previous.storageKey) {
           try {
-            window.localStorage.setItem(storageKey, JSON.stringify(next));
+            window.localStorage.setItem(previous.storageKey, JSON.stringify(next));
           } catch {
             // The layout still applies to this page when the browser refuses storage.
           }
         }
-        return next;
+        return { ...previous, layout: next };
       }),
-    [storageKey],
+    [],
   );
   const ordered = (ids: readonly string[]) => {
     const known = layout.order.filter((id) => ids.includes(id));

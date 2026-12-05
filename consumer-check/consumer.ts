@@ -13,9 +13,18 @@ import { followSystemColorScheme, tokens, type HexColor } from "@rcooler/tokens"
 import { createI18n } from "@rcooler/react-i18n";
 import {
   defaultPaginationLabels,
+  defaultRepeaterLabels,
+  moveItem,
   type AdminMenuSection,
+  type CardPickerProps,
+  type DialogProps,
   type ListColumn,
   type ListTableProps,
+  type PopoverProps,
+  type RepeaterProps,
+  type SegmentedControlProps,
+  type SortableListProps,
+  type SwitchProps,
 } from "@rcooler/react-admin";
 import {
   createSignInApi,
@@ -108,6 +117,20 @@ export const listTable: Pick<ListTableProps<{ title: string }>, "columns" | "lab
   columns: listColumns,
   label: menu[0]?.key ?? defaultPaginationLabels.items(0),
 };
+
+export const reordered: string[] = moveItem(["a", "b"], 0, 1);
+export const picker: Pick<CardPickerProps<"hero">, "label" | "options"> = {
+  label: defaultRepeaterLabels.add,
+  options: [{ value: "hero", label: "Hero" }],
+};
+export type EditingProps = [
+  DialogProps,
+  PopoverProps,
+  RepeaterProps<{ id: string }>,
+  SegmentedControlProps<"on" | "off">,
+  SortableListProps<string>,
+  SwitchProps,
+];
 
 export const signIn: Pick<SignInCardProps, "client" | "labels" | "account"> = {
   client,

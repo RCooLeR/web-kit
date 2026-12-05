@@ -1,9 +1,12 @@
 # @rcooler/react-admin
 
 Admin screens in the familiar publishing-dashboard layout: `AdminLayout` (top bar, menu, phone
-panel), `AdminMenu`, `ScreenHeader`, `Notice`, `ListTable` with views, search, bulk actions and
-pagination, `PostBox`, `FormTable`, `ScreenOptions` and `NavTabs`. `admin.css` styles them through
-`--rc-admin-*` custom properties, beside Bootstrap or on its own. React 19.3 is a peer dependency.
+panel), `AdminMenu`, `ScreenHeader`, `Notice`, `ListTable` with views, search, bulk actions,
+pagination and row details, `PostBox`, `FormTable`, `ScreenOptions` and `NavTabs`; and the controls
+of an editing screen: `SegmentedControl`, `Switch`, `InputGroup`, `SortableList`, `CollapsibleRow`,
+`Repeater`, `TabPanels`, `CardPicker`, `Popover`, `Dialog` and `Snackbar`. `admin.css` styles them
+through `--rc-admin-*` custom properties, beside Bootstrap or on its own. React 19.3 is a peer
+dependency.
 
 ```sh
 npm install @rcooler/react-admin

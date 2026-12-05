@@ -5,7 +5,7 @@
 // the address so a list can be shared and reloaded; sortRows from @rcooler/react-ui sorts rows
 // that are all loaded. At phone width only the primary column stays, with a button per row that
 // shows the other columns as labelled lines.
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import { cx, type Sort } from "@rcooler/react-ui";
 
@@ -89,6 +89,15 @@ export interface ListTableProps<Row> {
   /** Filter controls between bulk actions and pagination, with their own Filter button. */
   filters?: ReactNode;
   pagination?: PaginationProps | undefined;
+  /**
+   * Rows opened for more, by key: their detail goes under them across every column, or with
+   * `replace` in their place, such as a quick editor.
+   */
+  detail?:
+    | { keys: ReadonlySet<string>; render: (row: Row) => ReactNode; replace?: boolean | undefined }
+    | undefined;
+  /** A panel across the whole table above the rows, such as a bulk editor. */
+  panel?: ReactNode;
   className?: string | undefined;
 }
 
@@ -179,6 +188,8 @@ export function ListTable<Row>(props: ListTableProps<Row>) {
     bulkActions,
     filters,
     pagination,
+    detail,
+    panel,
     className,
   } = props;
   const labels = { ...defaultListTableLabels, ...props.labels };
@@ -192,6 +203,7 @@ export function ListTable<Row>(props: ListTableProps<Row>) {
   const allSelected = keys.length > 0 && selectedHere.length === keys.length;
   const someSelected = selectedHere.length > 0 && !allSelected;
   const span = columns.length + (selection ? 1 : 0);
+  const hasPanel = panel !== undefined && panel !== null && panel !== false;
 
   const toggleAll = () => {
     if (!selection) return;
@@ -312,6 +324,11 @@ export function ListTable<Row>(props: ListTableProps<Row>) {
             </tr>
           </thead>
           <tbody>
+            {hasPanel && (
+              <tr className="rc-list-table-panel">
+                <td colSpan={span}>{panel}</td>
+              </tr>
+            )}
             {rows.length === 0 ? (
               loading ? (
                 [0, 1, 2].map((index) => (
@@ -330,9 +347,15 @@ export function ListTable<Row>(props: ListTableProps<Row>) {
               rows.map((row) => {
                 const key = rowKey(row);
                 const open = expanded.has(key);
-                return (
+                const detailed = detail?.keys.has(key) === true;
+                const more = detailed && (
+                  <tr className={cx("rc-list-table-detail", detail.replace && "is-replacing")}>
+                    <td colSpan={span}>{detail.render(row)}</td>
+                  </tr>
+                );
+                if (detailed && detail.replace) return <Fragment key={key}>{more}</Fragment>;
+                const line = (
                   <tr
-                    key={key}
                     className={cx(
                       open && "is-expanded",
                       selection?.selected.has(key) && "is-selected",
@@ -380,6 +403,12 @@ export function ListTable<Row>(props: ListTableProps<Row>) {
                       );
                     })}
                   </tr>
+                );
+                return (
+                  <Fragment key={key}>
+                    {line}
+                    {more}
+                  </Fragment>
                 );
               })
             )}

@@ -3,7 +3,7 @@
 // a "next" cursor and no totals) leave pageCount out and say whether a next page exists; they get
 // previous and next only. Controls are links when hrefFor is given (deep-linkable pages) and
 // buttons otherwise.
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 
 import { cx } from "@rcooler/react-ui";
 
@@ -69,7 +69,28 @@ export function Pagination({
   const draft = typed.page === page ? typed.value : String(page);
   const setDraft = (value: string) => setTyped({ page, value });
 
-  const control = (target: number, available: boolean, label: string, glyph: string) => {
+  // At the first or last page the button just pressed disables itself and the browser drops its
+  // focus, which then goes to the button leading the other way.
+  const previousRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  const pressed = useRef<{ button: HTMLButtonElement; back: boolean; page: number } | null>(null);
+  useEffect(() => {
+    const press = pressed.current;
+    if (!press || press.page === page || disabled) return;
+    pressed.current = null;
+    const focused = document.activeElement;
+    if (!press.button.disabled || (focused !== press.button && focused !== document.body)) return;
+    (press.back ? nextRef : previousRef).current?.focus();
+  });
+
+  const control = (
+    target: number,
+    available: boolean,
+    label: string,
+    glyph: string,
+    ref?: RefObject<HTMLButtonElement | null>,
+  ) => {
+    const back = target < page;
     const usable = available && !disabled;
     if (hrefFor !== undefined) {
       return usable ? (
@@ -89,11 +110,15 @@ export function Pagination({
     }
     return (
       <button
+        ref={ref}
         type="button"
         className="rc-button rc-pagination-button"
         aria-label={label}
         disabled={!usable}
-        onClick={() => onPage?.(target)}
+        onClick={(event) => {
+          pressed.current = { button: event.currentTarget, back, page };
+          onPage?.(target);
+        }}
       >
         <span aria-hidden="true">{glyph}</span>
       </button>
@@ -124,7 +149,7 @@ export function Pagination({
       {!single && (
         <span className="rc-pagination-links">
           {numbered && control(1, page > 1, labels.first, "«")}
-          {control(page - 1, page > 1, labels.previous, "‹")}
+          {control(page - 1, page > 1, labels.previous, "‹", previousRef)}
           {numbered ? (
             onPage && !hrefFor ? (
               <span className="rc-pagination-current">
@@ -151,7 +176,7 @@ export function Pagination({
           ) : (
             <span className="rc-pagination-current">{labels.page(page)}</span>
           )}
-          {control(page + 1, nextExists, labels.next, "›")}
+          {control(page + 1, nextExists, labels.next, "›", nextRef)}
           {numbered && control(last ?? 1, page < (last ?? 1), labels.last, "»")}
         </span>
       )}
