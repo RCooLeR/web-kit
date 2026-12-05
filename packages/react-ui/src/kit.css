@@ -225,7 +225,8 @@ body {
 .app a.acct {
   color: var(--side-ink);
 }
-.acct:hover {
+.acct:hover,
+.app a.acct:hover {
   background: color-mix(in srgb, var(--side-ink) 7%, transparent);
   text-decoration: none;
 }
@@ -701,11 +702,25 @@ button.dr.on:hover,
   border-color: transparent;
   filter: brightness(1.08);
 }
+/* A link drawn as a button keeps the button's colours, which the link colour would override. */
 .app a.btn {
   color: var(--tx);
 }
+.app .side a.btn,
+.app .topbar a.btn {
+  color: var(--side-ink);
+}
 .app a.btn.pri {
-  color: var(--ac-ink);
+  color: var(--pri-ink);
+}
+.app a.btn.on {
+  color: var(--ac);
+}
+.app a.btn.bd {
+  color: var(--bd);
+}
+.app .side a.btn.on {
+  color: var(--side-on-ink);
 }
 .app a.btn:hover {
   text-decoration: none;
@@ -1059,6 +1074,10 @@ textarea.in {
   }
   .app.tabbed .main {
     padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  /* Messages appear above the tab bar, not over it. */
+  .app.tabbed .toasts {
+    bottom: calc(76px + env(safe-area-inset-bottom));
   }
   .ptab {
     position: relative;

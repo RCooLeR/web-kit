@@ -57,3 +57,7 @@
   /* The light mark is for the teal sidebar; on the white card the logo takes the deep teal. */
   --mark-card-ink: #12403f;
 }
+/* The light accent is close to the teal of the sidebar and top bar: focus there takes their ink. */
+.app.light[data-brand="homeledger"] :is(.side, .topbar) :focus-visible {
+  outline-color: var(--side-ink);
+}
