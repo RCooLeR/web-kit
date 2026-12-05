@@ -441,6 +441,20 @@ describe("SecurityPanel", () => {
     expect(screen.getByText(sec.linked)).toBeTruthy();
   });
 
+  it("takes focus into the authenticator setup and back to the start button on cancel", async () => {
+    const { client } = backend({
+      "GET /session/authenticator": () => json(200, { enabled: false, available: true }),
+      "POST /session/authenticator/setup": () =>
+        json(200, { secret: "AAAABBBB", uri: "otpauth://totp/Herald:owner", setup_token: "t" }),
+    });
+    render(<SecurityPanel client={client} appName="Herald" onSessionEnded={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: sec.turnOn }));
+    const setup = await screen.findByRole("form", { name: sec.authenticatorTitle });
+    expect(document.activeElement).toBe(setup);
+    fireEvent.click(screen.getByRole("button", { name: sec.cancel }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: sec.turnOn }));
+  });
+
   it("says the account was not linked when starting a link fails", async () => {
     const { client } = backend({
       "GET /session/authenticator": () => json(200, { enabled: false, available: false }),

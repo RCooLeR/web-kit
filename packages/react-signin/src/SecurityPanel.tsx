@@ -8,6 +8,7 @@ import {
   useEffectEvent,
   useId,
   useMemo,
+  useRef,
   useState,
   type SyntheticEvent,
   type ReactNode,
@@ -219,6 +220,19 @@ function AuthenticatorSection({
   const [code, setCode] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
+  const beginRef = useRef<HTMLButtonElement>(null);
+  const setupRef = useRef<HTMLFormElement>(null);
+  const givenUp = useRef(false);
+
+  // The button that opened the setup, and the one that cancelled it, leave with their view: focus
+  // goes to the setup when it appears, and back to the start button when it is given up.
+  useEffect(() => {
+    if (setup) setupRef.current?.focus();
+    else if (givenUp.current) {
+      givenUp.current = false;
+      beginRef.current?.focus();
+    }
+  }, [setup]);
 
   function reset() {
     setSetup(null);
@@ -247,7 +261,10 @@ function AuthenticatorSection({
         reset();
         onChanged();
       } else {
-        if (found === "setupExpired") setSetup(null);
+        if (found === "setupExpired") {
+          givenUp.current = true;
+          setSetup(null);
+        }
         setFailure(found);
       }
     } finally {
@@ -322,7 +339,13 @@ function AuthenticatorSection({
         (status.available ? (
           <>
             <div className="sm">{labels.anyApp}</div>
-            <Button variant="primary" className="sec-start" disabled={busy} onClick={begin}>
+            <Button
+              ref={beginRef}
+              variant="primary"
+              className="sec-start"
+              disabled={busy}
+              onClick={begin}
+            >
               {labels.turnOn}
             </Button>
           </>
@@ -330,7 +353,7 @@ function AuthenticatorSection({
           <div className="sm mu">{labels.notAvailable}</div>
         ))}
       {state === "setup" && setup && (
-        <form onSubmit={enable}>
+        <form ref={setupRef} tabIndex={-1} aria-label={labels.authenticatorTitle} onSubmit={enable}>
           <ol className="sec-steps">
             <li>
               <div className="b">{labels.scanStep}</div>
@@ -351,7 +374,13 @@ function AuthenticatorSection({
                 <Button type="submit" variant="primary" disabled={busy}>
                   {labels.turnOn}
                 </Button>
-                <Button variant="ghost" onClick={reset}>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    givenUp.current = true;
+                    reset();
+                  }}
+                >
                   {labels.cancel}
                 </Button>
               </div>

@@ -26,13 +26,14 @@ export function rememberTheme(theme: Theme, storageKey: string = DEFAULT_THEME_K
 
 /** The current theme and a setter that remembers the choice. */
 export function useTheme(storageKey: string = DEFAULT_THEME_KEY): [Theme, (theme: Theme) => void] {
-  const [theme, setTheme] = useState<Theme>(() => readTheme(storageKey));
+  const [held, setHeld] = useState(() => ({ storageKey, theme: readTheme(storageKey) }));
+  if (held.storageKey !== storageKey) setHeld({ storageKey, theme: readTheme(storageKey) });
   const change = useCallback(
     (next: Theme) => {
-      setTheme(next);
+      setHeld({ storageKey, theme: next });
       rememberTheme(next, storageKey);
     },
     [storageKey],
   );
-  return [theme, change];
+  return [held.theme, change];
 }
