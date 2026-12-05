@@ -3,6 +3,16 @@
 The packages follow semantic versioning and share one version. Before 1.0 a minor version may
 change interfaces; such changes are listed here.
 
+## Unreleased
+
+Nothing is removed or renamed.
+
+Changed in `react-admin`:
+
+- `Repeater` with `groupRows` names each block's group by `rowName`, as inline rows are, instead of
+  by the block's title, which can repeat.
+- `group` on `CollapsibleRow` also takes a text, the group's name, for rows whose titles repeat.
+
 ## 0.4.2 (2026-12-05)
 
 Nothing is removed or renamed.
@@ -18,8 +28,7 @@ New in `react-admin`:
 - `Repeater`: `removeBlockedReason` keeps a row the app will not let go. Its remove button does
   nothing, can still be reached and says why.
 - `group` on `CollapsibleRow`, and `groupRows` on `Repeater`, make a whole row, its header tools
-  and its fields, one named group: by the row's title or a given name on a `CollapsibleRow`, by
-  `rowName` in a `Repeater`.
+  and its fields, a group named by its title.
 
 ## 0.4.1 (2026-12-05)
 
