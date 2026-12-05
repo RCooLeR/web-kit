@@ -11,7 +11,8 @@ New in `react-admin`:
 
 - A closed `CollapsibleRow`, also as a `Repeater` block, opens when the browser finds a control
   inside it invalid, outer rows first, so the control takes focus and its message can show. It
-  opens through `onToggle`.
+  opens through `onReveal` when given (a `Repeater` block never closes this way), else through
+  `onToggle`.
 - `revealRow(element)` opens the closed rows around an element, so the app can focus it right
   after.
 - `Repeater`: `removeBlockedReason` keeps a row the app will not let go. Its remove button does

@@ -19,8 +19,13 @@ export function revealRow(element: Element): void {
 export interface CollapsibleRowProps {
   title: ReactNode;
   open: boolean;
-  /** Opens or closes the row; also called when a closed row has to open. */
+  /** Opens or closes the row. */
   onToggle: () => void;
+  /**
+   * Opens a closed row that has to show, for an invalid control inside it or revealRow; onToggle is
+   * called when omitted. Give it when the app may be opening the row for the same reason.
+   */
+  onReveal?: (() => void) | undefined;
   children: ReactNode;
   /** The drag handle of a SortableList. */
   handle?: ReactNode;
@@ -46,6 +51,7 @@ export function CollapsibleRow({
   title,
   open,
   onToggle,
+  onReveal,
   children,
   handle,
   marker,
@@ -69,7 +75,7 @@ export function CollapsibleRow({
     // Shown at once: the browser focuses an invalid control, and a caller of revealRow its target,
     // before React renders the open row. Further events then find it shown and toggle nothing.
     panel.hidden = false;
-    onToggle();
+    (onReveal ?? onToggle)();
   });
 
   useEffect(() => {

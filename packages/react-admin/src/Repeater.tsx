@@ -331,6 +331,7 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
                     group={groupRows}
                     open={disclosure.isOpen(key)}
                     onToggle={() => disclosure.toggle(key)}
+                    onReveal={() => disclosure.setOpen(key, true)}
                   >
                     <div data-repeater-fields="">{fields}</div>
                   </CollapsibleRow>

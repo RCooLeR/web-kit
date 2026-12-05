@@ -495,6 +495,30 @@ describe("Repeater", () => {
     expect(onChange).toHaveBeenCalledWith(["Panels"]);
   });
 
+  it("opens a block with an invalid field, also when the app already asked for it", () => {
+    function Required() {
+      const closed = useDisclosureSet(["a"]);
+      return (
+        <form aria-label="Page" onInvalidCapture={() => closed.setOpen("a", true)}>
+          <Repeater
+            label="Rows"
+            rows={["a"]}
+            rowKey={(row) => row}
+            rowName={(row) => row}
+            onChange={() => {}}
+            disclosure={closed}
+            renderRow={() => <input aria-label="Value" required />}
+          />
+        </form>
+      );
+    }
+    render(<Required />);
+    act(() => void screen.getByRole<HTMLFormElement>("form").checkValidity());
+    expect(screen.getByLabelText("Value").closest("[hidden]")).toBeNull();
+    const toggle = document.querySelector(".rc-collapse-toggle");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+  });
+
   it("collapses and expands all blocks, and edits a row in an inline line", () => {
     render(<Cards />);
     fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
