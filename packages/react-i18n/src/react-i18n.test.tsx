@@ -79,6 +79,13 @@ describe("initialLocale", () => {
     expect(initialLocale(undefined, "uk")).toBe("uk");
   });
 
+  it("keeps to the fallback without a window, whatever language the process has", () => {
+    vi.stubGlobal("window", undefined);
+    vi.stubGlobal("navigator", { language: "en-US" });
+    expect(initialLocale(undefined, "uk")).toBe("uk");
+    vi.unstubAllGlobals();
+  });
+
   it("works when storage throws", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("storage disabled");

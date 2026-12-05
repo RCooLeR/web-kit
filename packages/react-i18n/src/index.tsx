@@ -32,7 +32,10 @@ export interface I18nProviderProps {
   initialLocale?: Locale;
 }
 
-/** The stored choice, or the browser's language. Storage can be unavailable (private mode). */
+/**
+ * The stored choice, or the browser's language. Storage can be unavailable (private mode). Without a
+ * window, as in a server render, it is `fallback`: the server process's language is nobody's.
+ */
 export function initialLocale(storageKey: string | undefined, fallback: Locale): Locale {
   if (storageKey !== undefined) {
     try {
@@ -42,7 +45,7 @@ export function initialLocale(storageKey: string | undefined, fallback: Locale):
       // No storage: fall through to the browser's language.
     }
   }
-  return toLocale(typeof navigator === "undefined" ? undefined : navigator.language, fallback);
+  return toLocale(typeof window === "undefined" ? undefined : navigator.language, fallback);
 }
 
 /** Creates the provider and the hook for one app's dictionaries. */
