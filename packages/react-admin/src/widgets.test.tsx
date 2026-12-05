@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CardPicker } from "./CardPicker.js";
-import { CollapsibleRow } from "./CollapsibleRow.js";
+import { CollapsibleRow, revealRow } from "./CollapsibleRow.js";
 import { Dialog } from "./Dialog.js";
 import { FormTable, FormTableRow } from "./FormTable.js";
 import { InputGroup } from "./InputGroup.js";
@@ -200,6 +200,64 @@ describe("CollapsibleRow", () => {
     fireEvent.click(toggle);
     expect(screen.getByLabelText("Heading").closest("[hidden]")).toBeNull();
     expect(screen.queryByText("Grow a site")).toBeNull();
+  });
+
+  function Nested({ onToggle }: { onToggle: (row: string) => void }) {
+    const [outer, setOuter] = useState(false);
+    const [inner, setInner] = useState(false);
+    return (
+      <form aria-label="Page">
+        <CollapsibleRow
+          group
+          title="Section"
+          open={outer}
+          onToggle={() => {
+            onToggle("outer");
+            setOuter((open) => !open);
+          }}
+          actions={<button type="button">Copy section</button>}
+        >
+          <CollapsibleRow
+            title="Card"
+            open={inner}
+            onToggle={() => {
+              onToggle("inner");
+              setInner((open) => !open);
+            }}
+          >
+            <input aria-label="Heading" required />
+            <input aria-label="Link" required />
+          </CollapsibleRow>
+        </CollapsibleRow>
+      </form>
+    );
+  }
+  const shown = (label: string) => screen.getByLabelText(label).closest("[hidden]") === null;
+
+  it("opens the closed rows around invalid controls once each, the outer one first", () => {
+    const onToggle = vi.fn();
+    render(<Nested onToggle={onToggle} />);
+    act(() => void screen.getByRole<HTMLFormElement>("form").checkValidity());
+    expect(onToggle.mock.calls).toEqual([["outer"], ["inner"]]);
+    expect(shown("Heading")).toBe(true);
+    expect(screen.getByRole("button", { name: /Card/ }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("reveals an element at once, and names the whole row when it is a group", () => {
+    const onToggle = vi.fn();
+    render(<Nested onToggle={onToggle} />);
+    const group = screen.getByRole("group", { name: "Section" });
+    expect(group.contains(screen.getByRole("button", { name: "Copy section" }))).toBe(true);
+    act(() => {
+      revealRow(screen.getByRole("button", { name: "Copy section" }));
+      expect(onToggle).not.toHaveBeenCalled();
+      revealRow(screen.getByLabelText("Link"));
+      expect(shown("Link")).toBe(true);
+    });
+    expect(onToggle.mock.calls).toEqual([["inner"], ["outer"]]);
+    expect(shown("Link")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Section/ }));
+    expect(shown("Link")).toBe(false);
   });
 });
 
@@ -408,6 +466,33 @@ describe("Repeater", () => {
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Remove Card 1" }).disabled).toBe(
       true,
     );
+  });
+
+  it("keeps a row it may not remove, says why, and groups blocks by their title", () => {
+    const onChange = vi.fn();
+    render(
+      <Repeater
+        label="Modules"
+        groupRows
+        rows={["Hero", "Panels"]}
+        rowKey={(row) => row}
+        rowName={(row) => row}
+        onChange={onChange}
+        removeBlockedReason={(row) => (row === "Panels" ? "Holds hidden fields" : undefined)}
+        renderRow={() => null}
+      />,
+    );
+    const kept = screen.getByRole<HTMLButtonElement>("button", { name: "Remove Panels" });
+    expect(kept.getAttribute("aria-disabled")).toBe("true");
+    expect(kept.disabled).toBe(false);
+    expect(kept.title).toBe("Holds hidden fields");
+    fireEvent.click(kept);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("group", { name: "Panels" }).contains(kept)).toBe(true);
+    const free = screen.getByRole("button", { name: "Remove Hero" });
+    expect(free.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(free);
+    expect(onChange).toHaveBeenCalledWith(["Panels"]);
   });
 
   it("collapses and expands all blocks, and edits a row in an inline line", () => {

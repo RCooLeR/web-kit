@@ -13,7 +13,7 @@ export { BulkActions } from "./BulkActions.js";
 export type { BulkAction, BulkActionsProps } from "./BulkActions.js";
 export { CardPicker } from "./CardPicker.js";
 export type { CardPickerProps, PickerGroup, PickerOption } from "./CardPicker.js";
-export { CollapsibleRow } from "./CollapsibleRow.js";
+export { CollapsibleRow, revealRow } from "./CollapsibleRow.js";
 export type { CollapsibleRowProps } from "./CollapsibleRow.js";
 export { Dialog } from "./Dialog.js";
 export type { DialogProps } from "./Dialog.js";

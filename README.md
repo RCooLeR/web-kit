@@ -181,7 +181,10 @@ Ordered content is a `SortableList`: a handle on each row drags it with a pointe
 moves it with Alt+ArrowUp and Alt+ArrowDown, and every move is read out. `CollapsibleRow` is a row
 that opens to its settings, and `useDisclosureSet` holds which are open, with "expand all". Together
 they make `Repeater`: rows the reader adds, orders, copies and removes, as blocks or as one line
-each, within `min` and `max`. Repeaters nest.
+each, within `min` and `max`. Repeaters nest. `removeBlockedReason` keeps a row and says why, and
+`groupRows` makes each block a group named by its title (`group` on a single `CollapsibleRow`). A
+closed row opens by itself when the browser finds a control inside it invalid; `revealRow(element)`
+opens the rows around an element before the app focuses it or scrolls to it.
 
 `CardPicker` is a searchable grid of cards with drawings, for kinds of fields or modules. Put it in
 a `Popover` to add at once, or in a `Dialog` with a confirming button. `Snackbar` offers an undo.
@@ -205,7 +208,9 @@ const anchor = useRef<HTMLButtonElement>(null);
 ```
 
 These controls are drawn by `admin.css`. The parts of `@rcooler/react-ui` (`Segmented`, `Modal` and
-the rest) are drawn by `kit.css`, so an admin app that does not load `kit.css` uses these.
+the rest) are drawn by `kit.css`, so an admin app that does not load `kit.css` uses these. Most
+`rc-` rules are single classes: an app whose base styles name elements under a class of its own
+(`.app button`, `.app label`) outranks them, and resets or restates those for the widgets.
 
 ## Sign-in
 

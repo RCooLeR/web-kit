@@ -1474,12 +1474,13 @@ select.rc-input {
   cursor: pointer;
 }
 
-.rc-icon-button:hover:not(:disabled) {
+.rc-icon-button:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--_rail);
   color: var(--_accent);
 }
 
-.rc-icon-button:disabled {
+.rc-icon-button:disabled,
+.rc-icon-button[aria-disabled="true"] {
   opacity: 0.35;
   cursor: default;
 }

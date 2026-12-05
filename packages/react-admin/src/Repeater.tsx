@@ -74,6 +74,13 @@ export interface RepeaterProps<Row> {
   /** Beside a block's title, such as its kind. */
   rowMeta?: ((row: Row) => ReactNode) | undefined;
   rowInvalid?: ((row: Row) => boolean) | undefined;
+  /**
+   * Why a row may not be removed, such as "Your role cannot remove this row"; undefined for a row
+   * that may. Its remove button does nothing, looks disabled, can still be reached and says why.
+   */
+  removeBlockedReason?: ((row: Row, index: number) => string | undefined) | undefined;
+  /** Makes each block a group named by its title; inline rows are groups already. */
+  groupRows?: boolean | undefined;
   /** Removing stops at this many rows. */
   min?: number | undefined;
   /** Adding stops at this many rows. */
@@ -137,6 +144,8 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
     rowSummary,
     rowMeta,
     rowInvalid,
+    removeBlockedReason,
+    groupRows,
     min = 0,
     max = Number.POSITIVE_INFINITY,
     onRemove,
@@ -186,6 +195,7 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
   const remove = (index: number) => {
     const row = rows[index];
     if (disabled || row === undefined || rows.length <= min) return;
+    if (removeBlockedReason?.(row, index) !== undefined) return;
     const neighbour = keys[index + 1] ?? keys[index - 1] ?? null;
     setWanted({ key: neighbour, gone: rowKey(row) });
     onChange(rows.filter((_, at) => at !== index));
@@ -219,6 +229,8 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
 
   const tools = (row: Row, index: number) => {
     const name = rowName(row, index);
+    const locked = disabled || rows.length <= min;
+    const blocked = locked ? undefined : removeBlockedReason?.(row, index);
     return (
       <>
         {duplicateRow && (
@@ -237,8 +249,10 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
           type="button"
           className="rc-icon-button"
           aria-label={labels.remove(name)}
-          title={labels.remove(name)}
-          disabled={disabled || rows.length <= min}
+          // A title that differs from the name is read as the button's description.
+          title={blocked ?? labels.remove(name)}
+          disabled={locked}
+          aria-disabled={blocked === undefined ? undefined : true}
           onClick={() => remove(index)}
         >
           <ToolIcon path={REMOVE_PATH} />
@@ -314,6 +328,7 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
                     invalid={rowInvalid?.(row)}
                     invalidLabel={labels.invalid}
                     actions={tools(row, index)}
+                    group={groupRows}
                     open={disclosure.isOpen(key)}
                     onToggle={() => disclosure.toggle(key)}
                   >

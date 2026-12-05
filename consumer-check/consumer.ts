@@ -15,6 +15,7 @@ import {
   defaultPaginationLabels,
   defaultRepeaterLabels,
   moveItem,
+  revealRow,
   type AdminMenuSection,
   type CardPickerProps,
   type DialogProps,
@@ -119,6 +120,11 @@ export const listTable: Pick<ListTableProps<{ title: string }>, "columns" | "lab
 };
 
 export const reordered: string[] = moveItem(["a", "b"], 0, 1);
+export const reveal: (element: Element) => void = revealRow;
+export const kept: Pick<RepeaterProps<{ locked: boolean }>, "removeBlockedReason" | "groupRows"> = {
+  removeBlockedReason: (row) => (row.locked ? "Locked" : undefined),
+  groupRows: true,
+};
 export const picker: Pick<CardPickerProps<"hero">, "label" | "options"> = {
   label: defaultRepeaterLabels.add,
   options: [{ value: "hero", label: "Hero" }],
