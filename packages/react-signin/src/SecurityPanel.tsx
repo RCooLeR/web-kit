@@ -24,6 +24,7 @@ import {
 } from "./api.js";
 import { defaultSecurityLabels, fillText, type SecurityLabels } from "./labels.js";
 import { clearFederationResult, type LinkResult } from "./result.js";
+import { useRestoredPage } from "./useRestoredPage.js";
 
 export interface SecurityPanelProps {
   /** The app's client, its base URL "/api/v1". */
@@ -62,6 +63,7 @@ type Failure = keyof Pick<
   | "unavailable"
   | "ssoOutage"
   | "onlySignIn"
+  | "linkFailed"
 >;
 
 function failureOf(code: string): Failure | "session" {
@@ -294,8 +296,10 @@ function AuthenticatorSection({
     ) : (
       <Chip>{labels.stateOff}</Chip>
     );
-  const passwordError = failure === "wrongPassword" ? labels.wrongPassword : undefined;
-  const codeError = failure === "badCode" ? labels.badCode : undefined;
+  // Alerts, so that a refusal is read out: focus stays on the button that asked.
+  const passwordError =
+    failure === "wrongPassword" ? <span role="alert">{labels.wrongPassword}</span> : undefined;
+  const codeError = failure === "badCode" ? <span role="alert">{labels.badCode}</span> : undefined;
   const otherFailure =
     failure !== null && failure !== "wrongPassword" && failure !== "badCode" ? failure : null;
 
@@ -381,8 +385,8 @@ function CodeFields(props: {
   labels: SecurityLabels;
   password: string;
   code: string;
-  passwordError: string | undefined;
-  codeError: string | undefined;
+  passwordError: ReactNode;
+  codeError: ReactNode;
   onPassword: (value: string) => void;
   onCode: (value: string) => void;
 }) {
@@ -508,8 +512,11 @@ function SsoSection({
 }) {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
+  // Back from the issuer: the link button waits for the redirect no longer.
+  useRestoredPage(() => setBusy(false));
 
-  async function act(action: () => Promise<void>) {
+  /** Runs a call; `otherwise` is the text of a failure that has none of its own. */
+  async function act(action: () => Promise<void>, otherwise: Failure) {
     setBusy(true);
     setFailure(null);
     try {
@@ -517,7 +524,7 @@ function SsoSection({
     } catch (error) {
       const found = failureOf(errorCode(error));
       if (found === "session") onSessionEnded("signed_out");
-      else setFailure(found);
+      else setFailure(found === "unavailable" ? otherwise : found);
       setBusy(false);
     }
   }
@@ -525,14 +532,14 @@ function SsoSection({
   const link = () =>
     void act(async () => {
       navigate(await api.startFederation({ link: true }));
-    });
+    }, "linkFailed");
 
   const unlink = () =>
     void act(async () => {
       await api.unlink();
       setBusy(false);
       onChanged();
-    });
+    }, "unavailable");
 
   const chip = status.linked ? (
     <Chip tone="ok" icon="check">

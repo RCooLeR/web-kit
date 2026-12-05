@@ -25,6 +25,7 @@ import {
   skipPassiveCheck,
   type SignInResult,
 } from "./result.js";
+import { useRestoredPage } from "./useRestoredPage.js";
 
 export interface SignInCardProps {
   /** The app's client, its base URL "/api/v1". */
@@ -101,9 +102,13 @@ export function SignInCard(props: SignInCardProps) {
   const [ssoDown, setSsoDown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [passwordSet, setPasswordSet] = useState(true);
+  // The password form came back from the code step, whose focused control left with it.
+  const [returned, setReturned] = useState(false);
   const passiveStarted = useRef(false);
 
   useEffect(() => clearFederationResult(), []);
+  // Back from the issuer: the buttons that wait for the redirect work again.
+  useRestoredPage(() => setBusy(false));
 
   useEffect(() => {
     const controller = new AbortController();
@@ -175,6 +180,7 @@ export function SignInCard(props: SignInCardProps) {
       if (failure === "invalid_code" || failure === "authenticator_required") {
         setBadCode(true);
       } else if (failure === "invalid_login") {
+        setReturned(true);
         setStep("password");
         setProblem("wrong");
       } else {
@@ -200,6 +206,7 @@ export function SignInCard(props: SignInCardProps) {
   }
 
   function backToPassword() {
+    setReturned(true);
     setStep("password");
     setPassword("");
     setCode("");
@@ -215,7 +222,11 @@ export function SignInCard(props: SignInCardProps) {
     <div className="card si">
       {props.brand}
       {step === "password" ? (
-        <form className="form si-form" onSubmit={(event) => void submitPassword(event)}>
+        <form
+          key="password"
+          className="form si-form"
+          onSubmit={(event) => void submitPassword(event)}
+        >
           <h1 className="h1">{labels.title}</h1>
           {problemAlert ??
             (props.notice === "authenticator_on" ? (
@@ -241,6 +252,7 @@ export function SignInCard(props: SignInCardProps) {
                   autoCapitalize="none"
                   spellCheck={false}
                   required
+                  autoFocus={returned}
                   aria-invalid={problem === "wrong" || undefined}
                 />
               )}
@@ -257,6 +269,7 @@ export function SignInCard(props: SignInCardProps) {
                     onChange={(event) => setPassword(event.target.value)}
                     autoComplete="current-password"
                     required
+                    autoFocus={returned && props.account !== true}
                     aria-invalid={problem === "wrong" || undefined}
                   />
                   <Button
@@ -264,7 +277,6 @@ export function SignInCard(props: SignInCardProps) {
                     square
                     icon={passwordShown ? "eye-off" : "eye"}
                     aria-label={passwordShown ? labels.hidePassword : labels.showPassword}
-                    aria-pressed={passwordShown}
                     onClick={() => setPasswordShown((shown) => !shown)}
                   />
                 </div>
@@ -292,7 +304,7 @@ export function SignInCard(props: SignInCardProps) {
           )}
         </form>
       ) : (
-        <form className="form si-form" onSubmit={(event) => void submitCode(event)}>
+        <form key="code" className="form si-form" onSubmit={(event) => void submitCode(event)}>
           <Button variant="ghost" className="si-back" icon="chevron-left" onClick={backToPassword}>
             {props.account ? labels.otherAccount : labels.back}
           </Button>
@@ -301,7 +313,10 @@ export function SignInCard(props: SignInCardProps) {
             {props.account ? withAccount(labels.codeIntroFor, login) : labels.codeIntro}
           </div>
           {problemAlert}
-          <Field label={labels.code} error={badCode ? labels.badCode : undefined}>
+          <Field
+            label={labels.code}
+            error={badCode ? <span role="alert">{labels.badCode}</span> : undefined}
+          >
             {(control) => (
               <Input
                 {...control}

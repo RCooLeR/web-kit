@@ -132,6 +132,40 @@ describe("SignInCard", () => {
     expect(bodiesOf(calls, "POST /federation/start")).toEqual([{}]);
   });
 
+  it("works again when the browser restores the page it left for the issuer", async () => {
+    const { client } = backend({
+      ...sso(),
+      "POST /federation/start": () =>
+        json(200, { authorization_url: "https://sso.example.test/authorize?state=s" }),
+    });
+    const navigate = vi.fn();
+    render(<SignInCard client={client} brand={brand} onSignedIn={() => {}} navigate={navigate} />);
+    const button = await screen.findByRole<HTMLButtonElement>("button", { name: si.sso });
+    fireEvent.click(button);
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(button.disabled).toBe(true);
+    fireEvent(window, Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(button.disabled).toBe(false);
+  });
+
+  it("keeps focus in the form between the password and the code, and reads out a bad code", async () => {
+    const { client } = backend({
+      ...noSso,
+      "POST /session": (_body, call) =>
+        refuse(401, call === 0 ? "authenticator_required" : "invalid_code"),
+    });
+    render(<SignInCard client={client} brand={brand} onSignedIn={() => {}} />);
+    typeIn(si.password, "a password");
+    fireEvent.click(screen.getByRole("button", { name: si.submit }));
+    await screen.findByRole("heading", { name: si.codeTitle });
+    expect(document.activeElement).toBe(screen.getByLabelText(si.code));
+    typeIn(si.code, "000000");
+    fireEvent.click(screen.getByRole("button", { name: si.confirm }));
+    expect((await screen.findByRole("alert")).textContent).toBe(si.badCode);
+    fireEvent.click(screen.getByRole("button", { name: si.back }));
+    expect(document.activeElement).toBe(screen.getByLabelText(si.password));
+  });
+
   it("offers only single sign-on when no password is set and the app has it", async () => {
     const { client } = backend({
       ...sso(),
@@ -405,6 +439,17 @@ describe("SecurityPanel", () => {
     fireEvent.click(await screen.findByRole("button", { name: sec.unlink }));
     expect((await screen.findByRole("alert")).textContent).toContain(sec.onlySignIn);
     expect(screen.getByText(sec.linked)).toBeTruthy();
+  });
+
+  it("says the account was not linked when starting a link fails", async () => {
+    const { client } = backend({
+      "GET /session/authenticator": () => json(200, { enabled: false, available: false }),
+      "GET /session/federation": () => json(200, { enabled: true, linked: false }),
+      "POST /federation/start": () => refuse(500, "internal"),
+    });
+    render(<SecurityPanel client={client} appName="Herald" onSessionEnded={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: sec.link }));
+    expect((await screen.findByRole("alert")).textContent).toContain(sec.linkFailed);
   });
 
   it("shows a link that went to another account, and hands back an ended session", async () => {
