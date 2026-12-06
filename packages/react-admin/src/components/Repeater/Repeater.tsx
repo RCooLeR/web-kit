@@ -6,9 +6,9 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "re
 
 import { cx, focusableChildren } from "@rcooler/react-ui";
 
-import { CollapsibleRow } from "./CollapsibleRow.js";
-import { defaultSortableLabels, SortableList, type SortableLabels } from "./SortableList.js";
-import { useDisclosureSet, type DisclosureSet } from "./useDisclosureSet.js";
+import { CollapsibleRow } from "../CollapsibleRow/index.js";
+import { defaultSortableLabels, SortableList, type SortableLabels } from "../SortableList/index.js";
+import { useDisclosureSet, type DisclosureSet } from "../../hooks/index.js";
 
 export interface RepeaterLabels extends SortableLabels {
   /** The add button under the rows, such as "Add row". */

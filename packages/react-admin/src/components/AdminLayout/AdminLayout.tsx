@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 
 import { cx, useFocusTrap } from "@rcooler/react-ui";
 
-import { AdminMenu, type AdminMenuProps } from "./AdminMenu.js";
+import { AdminMenu, type AdminMenuProps } from "../AdminMenu/index.js";
 
 /** The width at which the menu becomes a panel; admin.css uses the same. */
 export const ADMIN_PHONE_QUERY = "(max-width: 760px)";

@@ -5,7 +5,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { cx } from "@rcooler/react-ui";
 
-import { SegmentedControl } from "./SegmentedControl.js";
+import { SegmentedControl } from "../SegmentedControl/index.js";
 
 export interface PickerOption<Value extends string> {
   value: Value;

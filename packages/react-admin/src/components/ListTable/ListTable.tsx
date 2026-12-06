@@ -9,10 +9,10 @@ import { Fragment, useState, type ReactNode } from "react";
 
 import { cx, type Sort } from "@rcooler/react-ui";
 
-import { BulkActions, type BulkActionsProps } from "./BulkActions.js";
-import { ListSearch, type ListSearchProps } from "./ListSearch.js";
-import { ListViews, type ListViewsProps } from "./ListViews.js";
-import { Pagination, type PaginationProps } from "./Pagination.js";
+import { BulkActions, type BulkActionsProps } from "../BulkActions/index.js";
+import { ListSearch, type ListSearchProps } from "../ListSearch/index.js";
+import { ListViews, type ListViewsProps } from "../ListViews/index.js";
+import { Pagination, type PaginationProps } from "../Pagination/index.js";
 
 export interface ListColumn<Row> {
   key: string;
