@@ -13,6 +13,21 @@ Changed in `react-admin`:
   by the block's title, which can repeat.
 - `group` on `CollapsibleRow` also takes a text, the group's name, for rows whose titles repeat.
 
+### Fixes
+
+- `react-admin` forgets selections whose rows leave the list. Delayed repeater edits follow row keys,
+  and hiding a postbox retains its fields and their values.
+- A tablist keeps an enabled tab in the tab order. Nested dialogs opened together give the inner
+  dialog priority, and tall popovers scroll within the space beside their anchor.
+- `react-signin` cancels a pending passive redirect when the user starts signing in. The SSO action
+  stays available after an issuer outage. Authenticator setup keeps the pending change visible and
+  can retry session verification after activation.
+- `http` rejects unreadable JSON before schema validation and limits validation diagnostics to the
+  request method and response status. `format` handles calendar dates in years 0000–9999.
+- `webpush` waits for the configured worker with a deadline and confirms push status after the app
+  server accepts the subscription. `disablePush` accepts the worker URL and registration options.
+  Notification clicks open the message page when an answer callback throws synchronously.
+
 ## 0.4.2 (2026-12-05)
 
 Nothing is removed or renamed.

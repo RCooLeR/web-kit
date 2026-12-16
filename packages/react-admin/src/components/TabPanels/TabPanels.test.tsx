@@ -12,6 +12,26 @@ afterEach(() => {
 });
 
 describe("TabPanels", () => {
+  it.each(["off", "missing"])(
+    "keeps an enabled tab reachable when the current key is %s",
+    (current) => {
+      render(
+        <TabPanels
+          label="Settings"
+          current={current}
+          onSelect={vi.fn()}
+          tabs={[
+            { key: "off", label: "Off", disabled: true, content: "Unavailable" },
+            { key: "general", label: "General", content: "General settings" },
+          ]}
+        />,
+      );
+      expect(screen.getByRole("tab", { name: "General" }).tabIndex).toBe(0);
+      expect(screen.getByRole("tab", { name: "Off" }).tabIndex).toBe(-1);
+      expect(screen.getByRole("tabpanel").textContent).toBe("General settings");
+    },
+  );
+
   it("moves between tabs with the arrows, over a disabled one, and keeps panels when asked", () => {
     function Settings({ keepMounted }: { keepMounted?: boolean }) {
       const [current, setCurrent] = useState("general");

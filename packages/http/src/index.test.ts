@@ -116,23 +116,26 @@ describe("request", () => {
     }
   });
 
-  it("reports an answer the schema refuses as a bad response and logs why", async () => {
+  it("reports a schema mismatch and logs only the method and status", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { fetch } = fakeFetch(() => json({ version: 14 }));
+    const schema: Schema<never> = { safeParse: (value) => ({ success: false, error: value }) };
 
     const error = await failure(
-      createClient({ baseUrl: "/api/v1", fetch }).request(statusSchema, "GET", "/status"),
+      createClient({ baseUrl: "/api/v1", fetch }).request(schema, "GET", "/status?detail=fixture"),
     );
     expect(error).toMatchObject({ status: 200, code: "bad_response" });
-    expect(logged).toHaveBeenCalledOnce();
-    expect(logged.mock.calls[0]?.[0]).toBe("unexpected answer from GET /status");
+    expect(logged).toHaveBeenCalledExactlyOnceWith("response schema mismatch", {
+      method: "GET",
+      status: 200,
+    });
   });
 
   it("reports a 200 answer that is not JSON as a bad response", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { fetch } = fakeFetch(() => new Response("<html>login</html>"));
+    const schema = z.object({ ready: z.boolean() }).default({ ready: false });
     const error = await failure(
-      createClient({ baseUrl: "", fetch }).request(statusSchema, "GET", "/status"),
+      createClient({ baseUrl: "", fetch }).request(schema, "GET", "/status"),
     );
     expect(error).toMatchObject({ status: 200, code: "bad_response" });
   });

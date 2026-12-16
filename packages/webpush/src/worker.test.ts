@@ -336,6 +336,9 @@ describe("action buttons", () => {
 
   it("opens the message's page when the answer does not reach the app's server", async () => {
     for (const onAnswer of [
+      () => {
+        throw new TypeError("offline");
+      },
       vi.fn<(token: string) => Promise<unknown>>().mockRejectedValue(new TypeError("offline")),
       vi.fn<(token: string) => Promise<unknown>>().mockResolvedValue({ ok: false, status: 401 }),
       undefined,

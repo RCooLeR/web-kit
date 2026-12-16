@@ -76,17 +76,16 @@ function serverErrorCode(body: unknown): string | undefined {
 }
 
 /**
- * Reads a JSON body. A body that is not JSON gives undefined, which the caller reports as a bad
- * response; a call the caller cancelled, or that timed out, while the body was still arriving
- * ends the same way as one cancelled or timed out before the headers.
+ * Reads a JSON body. Cancellation and timeouts while the body arrives are reported as they are
+ * before the headers. A body that cannot be read as JSON is a bad response.
  */
-async function readJson(response: Response, signals?: CallSignals): Promise<unknown> {
+async function readJson(response: Response, signals: CallSignals): Promise<unknown> {
   try {
     return (await response.json()) as unknown;
   } catch (error) {
-    if (signals?.caller?.aborted) throw error;
-    if (signals?.timeout.aborted) throw new ApiError(0, "timeout");
-    return undefined;
+    if (signals.caller?.aborted) throw error;
+    if (signals.timeout.aborted) throw new ApiError(0, "timeout");
+    throw new ApiError(response.status, "bad_response");
   }
 }
 
@@ -136,7 +135,7 @@ export function createClient(options: ClientOptions): Client {
       const { response, signals } = await call(method, path, callOptions);
       const parsed = schema.safeParse(await readJson(response, signals));
       if (!parsed.success) {
-        console.error(`unexpected answer from ${method} ${path}`, parsed.error);
+        console.error("response schema mismatch", { method, status: response.status });
         throw new ApiError(response.status, "bad_response");
       }
       return parsed.data;

@@ -25,6 +25,10 @@ export interface PostBoxProps {
   collapsed?: boolean | undefined;
   /** Shows the collapse button. */
   onToggle?: (() => void) | undefined;
+  /** Hides the box while keeping its fields mounted. */
+  hidden?: boolean | undefined;
+  /** Makes a hidden or collapsed box visible when a field inside it is invalid. */
+  onReveal?: (() => void) | undefined;
   /** Shows the move buttons; undefined at the first or last place disables that direction. */
   onMoveUp?: (() => void) | undefined;
   onMoveDown?: (() => void) | undefined;
@@ -60,6 +64,8 @@ export function PostBox({
   children,
   collapsed = false,
   onToggle,
+  hidden,
+  onReveal,
   onMoveUp,
   onMoveDown,
   movable,
@@ -71,6 +77,7 @@ export function PostBox({
   const labels = { ...defaultPostBoxLabels, ...given };
   const generated = useId();
   const bodyId = `${id ?? generated}-body`;
+  const bodyRef = useRef<HTMLDivElement>(null);
   const showMove = movable === true || onMoveUp !== undefined || onMoveDown !== undefined;
   const upRef = useRef<HTMLButtonElement>(null);
   const downRef = useRef<HTMLButtonElement>(null);
@@ -91,6 +98,16 @@ export function PostBox({
       id={id}
       className={cx("rc-postbox", collapsed && "is-collapsed", className)}
       aria-label={title}
+      hidden={hidden}
+      onInvalidCapture={(event) => {
+        const box = event.currentTarget;
+        const body = bodyRef.current;
+        if (!onReveal || (!box.hidden && !body?.hidden)) return;
+        // Native validation can focus the field before the parent renders the visible box.
+        box.hidden = false;
+        if (body) body.hidden = false;
+        onReveal();
+      }}
     >
       <div className="rc-postbox-header">
         <h2 className="rc-postbox-title">{title}</h2>
@@ -138,7 +155,7 @@ export function PostBox({
           </button>
         )}
       </div>
-      <div className="rc-postbox-body" id={bodyId} hidden={collapsed}>
+      <div ref={bodyRef} className="rc-postbox-body" id={bodyId} hidden={collapsed}>
         {children}
       </div>
     </section>
@@ -257,27 +274,38 @@ export interface PostBoxesProps {
   className?: string | undefined;
 }
 
-/** A column of postboxes in the reader's order, without the hidden ones. */
+/** A column of postboxes in the reader's order. Hidden boxes keep their fields mounted. */
 export function PostBoxes({ boxes, state, labels, label, className }: PostBoxesProps) {
   const ids = boxes.map((box) => box.id);
-  const visible = state.ordered(ids).filter((id) => !state.isHidden(id));
+  const ordered = state.ordered(ids);
+  const visible = ordered.filter((id) => !state.isHidden(id));
   return (
     <div
       className={cx("rc-postboxes", className)}
       role={label ? "region" : undefined}
       aria-label={label}
     >
-      {visible.map((id, index) => {
+      {ordered.map((id) => {
         const box = boxes.find((candidate) => candidate.id === id);
         if (!box) return null;
+        const index = visible.indexOf(id);
+        const hidden = index < 0;
+        const collapsed = state.isCollapsed(id);
         return (
           <PostBox
             key={id}
             title={box.title}
-            collapsed={state.isCollapsed(id)}
+            hidden={hidden}
+            collapsed={collapsed}
             onToggle={() => state.toggle(id)}
+            onReveal={() => {
+              if (hidden) state.setHidden(id, false);
+              if (collapsed) state.toggle(id);
+            }}
             onMoveUp={index > 0 ? () => state.move(id, -1, visible) : undefined}
-            onMoveDown={index < visible.length - 1 ? () => state.move(id, 1, visible) : undefined}
+            onMoveDown={
+              !hidden && index < visible.length - 1 ? () => state.move(id, 1, visible) : undefined
+            }
             movable
             labels={labels}
           >

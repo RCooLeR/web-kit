@@ -80,7 +80,7 @@ describe("PostBox", () => {
     );
   });
 
-  it("leaves hidden boxes out", () => {
+  it("leaves hidden boxes out of the visible column", () => {
     const { result } = renderHook(() => usePostBoxLayout({ initial: { hidden: ["fields"] } }));
     render(
       <PostBoxes
@@ -93,6 +93,40 @@ describe("PostBox", () => {
     );
     expect(screen.queryByRole("heading", { name: "Fields" })).toBeNull();
     expect(screen.getByRole("heading", { name: "SEO" })).toBeTruthy();
+  });
+
+  it("keeps hidden fields in the form and reveals an invalid field", () => {
+    function Editor() {
+      const state = usePostBoxLayout();
+      return (
+        <form aria-label="Editor">
+          <button type="button" onClick={() => state.setHidden("seo", true)}>
+            Hide SEO
+          </button>
+          <PostBoxes
+            state={state}
+            boxes={[
+              {
+                id: "seo",
+                title: "SEO",
+                render: () => <input aria-label="Keyword" name="keyword" required />,
+              },
+            ]}
+          />
+        </form>
+      );
+    }
+    render(<Editor />);
+    const form = screen.getByRole<HTMLFormElement>("form", { name: "Editor" });
+    const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Keyword" });
+    fireEvent.change(input, { target: { value: "unsaved" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hide SEO" }));
+    expect(screen.queryByRole("textbox", { name: "Keyword" })).toBeNull();
+    expect(new FormData(form).get("keyword")).toBe("unsaved");
+
+    fireEvent.change(input, { target: { value: "" } });
+    act(() => expect(form.checkValidity()).toBe(false));
+    expect(screen.getByRole("textbox", { name: "Keyword" })).toBe(input);
   });
 
   it("reads the layout of another storage key without a remount", () => {

@@ -105,6 +105,7 @@ export function SignInCard(props: SignInCardProps) {
   // The password form came back from the code step, whose focused control left with it.
   const [returned, setReturned] = useState(false);
   const passiveStarted = useRef(false);
+  const passiveRequest = useRef<AbortController | null>(null);
 
   useEffect(() => clearFederationResult(), []);
   // Back from the issuer: the buttons that wait for the redirect work again.
@@ -138,16 +139,31 @@ export function SignInCard(props: SignInCardProps) {
     if (passiveStarted.current || passiveCheckDone()) return;
     passiveStarted.current = true;
     skipPassiveCheck();
-    // Not cancelled on unmount: the browser leaves for the issuer either way.
-    api.startFederation({ passive: true }).then(goToIssuer, (error: unknown) => {
-      if (errorCode(error) === "federation_unavailable") setSsoDown(true);
-    });
+    const controller = new AbortController();
+    passiveRequest.current = controller;
+    api.startFederation({ passive: true }, controller.signal).then(
+      (url) => {
+        if (!controller.signal.aborted) goToIssuer(url);
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted && errorCode(error) === "federation_unavailable") {
+          setSsoDown(true);
+        }
+      },
+    );
+    return () => controller.abort();
   }, [api, federation, passiveWanted]);
+
+  function stopPassiveCheck() {
+    passiveStarted.current = true;
+    passiveRequest.current?.abort();
+  }
 
   const credentials = props.account ? { login, password } : { password };
 
   async function submitPassword(event: SyntheticEvent) {
     event.preventDefault();
+    stopPassiveCheck();
     setBusy(true);
     setProblem(null);
     try {
@@ -192,8 +208,10 @@ export function SignInCard(props: SignInCardProps) {
   }
 
   async function startSso() {
+    stopPassiveCheck();
     setBusy(true);
     setProblem(null);
+    setSsoDown(false);
     try {
       (props.navigate ?? assign)(await api.startFederation({}));
     } catch (error) {
@@ -237,8 +255,13 @@ export function SignInCard(props: SignInCardProps) {
               <ResultAlert result={result} labels={labels} />
             ))}
           {ssoDown && (
-            <Alert tone="warn" icon="cloud-off" title={labels.outageTitle} role="status">
-              {labels.outageText}
+            <Alert
+              tone="warn"
+              icon="cloud-off"
+              title={ssoOnly ? labels.ssoUnavailable : labels.outageTitle}
+              role="status"
+            >
+              {ssoOnly ? undefined : labels.outageText}
             </Alert>
           )}
           {props.account && !ssoOnly && (
@@ -295,10 +318,10 @@ export function SignInCard(props: SignInCardProps) {
                 className="si-sso"
                 {...(ssoOnly && { variant: "primary" as const })}
                 icon="shield-check"
-                disabled={busy || ssoDown}
+                disabled={busy}
                 onClick={() => void startSso()}
               >
-                {ssoDown ? labels.ssoUnavailable : labels.sso}
+                {labels.sso}
               </Button>
             </>
           )}

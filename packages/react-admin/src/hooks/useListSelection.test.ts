@@ -17,6 +17,8 @@ describe("useListSelection", () => {
     act(() => result.current.onChange(new Set(["a", "b"])));
     rerender({ keys: ["b", "c"] });
     expect([...result.current.selected]).toEqual(["b"]);
+    rerender({ keys: ["a", "b"] });
+    expect([...result.current.selected]).toEqual(["b"]);
     act(() => result.current.clear());
     expect(result.current.selected.size).toBe(0);
   });

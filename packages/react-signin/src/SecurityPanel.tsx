@@ -122,6 +122,13 @@ export function SecurityPanel(props: SecurityPanelProps) {
   }, [props.linkResult]);
 
   const reload = () => setVersion((current) => current + 1);
+  const authenticatorEnabled = () => {
+    setLoaded(
+      (current) =>
+        current && { ...current, authenticator: { ...current.authenticator, enabled: true } },
+    );
+    reload();
+  };
 
   return (
     <div className="sec">
@@ -144,6 +151,7 @@ export function SecurityPanel(props: SecurityPanelProps) {
             appName={props.appName}
             labels={labels}
             onChanged={reload}
+            onEnabled={authenticatorEnabled}
             onSessionEnded={onSessionEnded}
           />
           {loaded.link.enabled && (
@@ -213,13 +221,15 @@ function AuthenticatorSection({
   appName,
   labels,
   onChanged,
+  onEnabled,
   onSessionEnded,
-}: SectionProps & { status: AuthenticatorStatus; appName: string }) {
+}: SectionProps & { status: AuthenticatorStatus; appName: string; onEnabled: () => void }) {
   const [setup, setSetup] = useState<AuthenticatorSetup | null>(null);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmingActivation, setConfirmingActivation] = useState(false);
   const beginRef = useRef<HTMLButtonElement>(null);
   const setupRef = useRef<HTMLFormElement>(null);
   const givenUp = useRef(false);
@@ -277,19 +287,27 @@ function AuthenticatorSection({
       setSetup(await api.beginAuthenticator());
     });
 
+  async function confirmActivation() {
+    const session = await api
+      .session()
+      .catch((error: unknown) => (errorCode(error) === "unauthorized" ? null : undefined));
+    if (session === undefined) {
+      setFailure("unavailable");
+      return;
+    }
+    setConfirmingActivation(false);
+    if (session?.authenticated) onEnabled();
+    else onSessionEnded("authenticator_on");
+  }
+
   function enable(event: SyntheticEvent) {
     event.preventDefault();
     if (!setup) return;
     void change(async () => {
       await api.enableAuthenticator({ password, setupToken: setup.setupToken, code });
-      // Apps differ: some end every session, some keep this one. Ask which happened.
-      const session = await api.session().catch(() => null);
-      if (session?.authenticated) {
-        reset();
-        onChanged();
-      } else {
-        onSessionEnded("authenticator_on");
-      }
+      reset();
+      setConfirmingActivation(true);
+      await confirmActivation();
     });
   }
 
@@ -302,7 +320,7 @@ function AuthenticatorSection({
     });
   }
 
-  const state = status.enabled ? "on" : setup ? "setup" : "off";
+  const state = status.enabled || confirmingActivation ? "on" : setup ? "setup" : "off";
   const chip =
     state === "on" ? (
       <Chip tone="ok" icon="check">
@@ -376,6 +394,7 @@ function AuthenticatorSection({
                 </Button>
                 <Button
                   variant="ghost"
+                  disabled={busy}
                   onClick={() => {
                     givenUp.current = true;
                     reset();
@@ -389,7 +408,12 @@ function AuthenticatorSection({
           </ol>
         </form>
       )}
-      {state === "on" && (
+      {confirmingActivation && (
+        <Button disabled={busy} onClick={() => void change(confirmActivation)}>
+          {labels.retry}
+        </Button>
+      )}
+      {state === "on" && !confirmingActivation && (
         <form className="form" onSubmit={disable}>
           <div className="b sm">{labels.turnOffIntro}</div>
           <CodeFields

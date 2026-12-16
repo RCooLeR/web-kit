@@ -307,6 +307,12 @@ running. `enablePush` registers it past the HTTP cache (`updateViaCache: "none"`
 passes `registration: { type: "module" }`). Pass `workerUrl` to `refreshPush` at app start too: it
 then moves a browser to a renamed worker and asks for an update of the current one.
 
+Reuse the same `PushBackend` with the push helpers. Run `refreshPush` at app start and after sign-in
+to confirm the existing browser subscription for the current account. `pushStatus` reports `on`
+after the server accepts that subscription. Pass the same worker URL and any custom registration
+scope to `enablePush`, `pushStatus`, `refreshPush` and `disablePush` to manage a worker from outside
+its scope.
+
 `onAnswer` should finish within a few seconds. A tap waits `ANSWER_TIMEOUT_MS` for it and then
 opens the message's page, because browsers allow a worker to open a window only shortly after the
 tap.

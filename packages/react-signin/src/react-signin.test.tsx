@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { ApiError, createClient } from "@rcooler/http";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createSignInApi } from "./api.js";
@@ -16,7 +16,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-type Handler = (body: unknown, call: number) => Response;
+type Handler = (
+  body: unknown,
+  call: number,
+  signal: RequestInit["signal"],
+) => Response | Promise<Response>;
 
 function json(status: number, body?: unknown): Response {
   return body === undefined
@@ -43,7 +47,7 @@ function backend(routes: Record<string, Handler>) {
     const call = counts.get(route) ?? 0;
     counts.set(route, call + 1);
     const handler = routes[route];
-    return Promise.resolve(handler ? handler(body, call) : refuse(404, "not_found"));
+    return Promise.resolve(handler ? handler(body, call, init?.signal) : refuse(404, "not_found"));
   };
   return { client: createClient({ baseUrl: "/api/v1", fetch }), calls };
 }
@@ -196,10 +200,58 @@ describe("SignInCard", () => {
     });
     render(<SignInCard client={client} brand={brand} onSignedIn={() => {}} />);
     fireEvent.click(await screen.findByRole("button", { name: si.sso }));
-    const down = await screen.findByRole<HTMLButtonElement>("button", { name: si.ssoUnavailable });
-    expect(down.disabled).toBe(true);
-    expect(screen.getByRole("status").textContent).toContain(si.outageTitle);
+    expect((await screen.findByRole("status")).textContent).toContain(si.outageTitle);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: si.submit }).disabled).toBe(false);
+  });
+
+  it("lets a passwordless account retry after a temporary outage", async () => {
+    const issuer = "https://sso.example.test/authorize";
+    const navigate = vi.fn();
+    const { client } = backend({
+      ...sso(),
+      "GET /session": () => json(200, { authenticated: false, login_configured: false, sso: true }),
+      "POST /federation/start": (_body, call) =>
+        call === 0
+          ? refuse(503, "federation_unavailable")
+          : json(200, { authorization_url: issuer }),
+    });
+    render(<SignInCard client={client} brand={brand} onSignedIn={() => {}} navigate={navigate} />);
+    const button = await screen.findByRole<HTMLButtonElement>("button", { name: si.sso });
+    await waitFor(() => expect(screen.queryByLabelText(si.password)).toBeNull());
+    fireEvent.click(button);
+    expect((await screen.findByRole("status")).textContent).toBe(si.ssoUnavailable);
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith(issuer));
+  });
+
+  it("cancels passive single sign-on when the user submits a password", async () => {
+    const navigate = vi.fn();
+    const onSignedIn = vi.fn();
+    let finish: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    const start = vi.fn<Handler>(() => pending);
+    const { client } = backend({
+      ...sso(true),
+      "POST /federation/start": start,
+      "POST /session": () => json(204),
+    });
+    const { unmount } = render(
+      <SignInCard client={client} brand={brand} onSignedIn={onSignedIn} navigate={navigate} />,
+    );
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    typeIn(si.password, "a password");
+    fireEvent.click(screen.getByRole("button", { name: si.submit }));
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
+    expect(start.mock.calls[0]?.[2]?.aborted).toBe(true);
+    unmount();
+    await act(async () => {
+      finish(json(200, { authorization_url: "https://sso.example.test/authorize" }));
+      await pending;
+    });
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it("asks the issuer passively once per tab, and not after a callback", async () => {
@@ -270,6 +322,7 @@ describe("SecurityPanel", () => {
       "GET /session/authenticator": () => json(200, { enabled: false, available: true }),
       "POST /session/authenticator/setup": () => json(200, setupAnswer),
       "POST /session/authenticator": () => json(204),
+      "GET /session": () => refuse(401, "unauthorized"),
     });
     const onSessionEnded = vi.fn();
     render(<SecurityPanel client={client} appName="Herald" onSessionEnded={onSessionEnded} />);
@@ -308,6 +361,42 @@ describe("SecurityPanel", () => {
     expect(screen.queryByText("JBSW Y3DP EHPK 3PXP")).toBeNull();
     expect(onSessionEnded).not.toHaveBeenCalled();
     expect(calls.map((call) => call.route)).toContain("GET /session");
+  });
+
+  it("keeps activation pending and retries only the session check after it fails", async () => {
+    let activated: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      activated = resolve;
+    });
+    const { client, calls } = backend({
+      "GET /session/authenticator": (_b, call) => json(200, { enabled: call > 0, available: true }),
+      "POST /session/authenticator/setup": () => json(200, setupAnswer),
+      "POST /session/authenticator": () => pending,
+      "GET /session": (_b, call) =>
+        call === 0
+          ? Promise.reject(new Error("Connection was lost"))
+          : json(200, { authenticated: true, login_configured: true, sso: false }),
+    });
+    const onSessionEnded = vi.fn();
+    render(<SecurityPanel client={client} appName="Herald" onSessionEnded={onSessionEnded} />);
+    fireEvent.click(await screen.findByRole("button", { name: sec.turnOn }));
+    await screen.findByRole("form", { name: sec.authenticatorTitle });
+    typeIn(sec.password, "a password");
+    typeIn(sec.code, "123456");
+    fireEvent.click(screen.getByRole("button", { name: sec.turnOn }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: sec.cancel }).disabled).toBe(true);
+    await act(async () => {
+      activated(json(204));
+      await pending;
+    });
+    expect((await screen.findByRole("alert")).textContent).toBe(sec.unavailable);
+    expect(onSessionEnded).not.toHaveBeenCalled();
+    expect(screen.queryByText("JBSW Y3DP EHPK 3PXP")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: sec.retry }));
+    await screen.findByRole("button", { name: sec.turnOff });
+    expect(bodiesOf(calls, "POST /session/authenticator")).toHaveLength(1);
+    expect(bodiesOf(calls, "GET /session")).toHaveLength(2);
+    expect(onSessionEnded).not.toHaveBeenCalled();
   });
 
   it("shows the state as it is when the authenticator was already off", async () => {

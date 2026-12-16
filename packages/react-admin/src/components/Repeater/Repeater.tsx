@@ -2,7 +2,15 @@
 // modules. As blocks each row opens and closes under a header with "expand all"; inline, each row
 // is one line. The app keeps the rows and draws their fields. A repeater holds only its own state,
 // so repeaters nest.
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { cx, focusableChildren } from "@rcooler/react-ui";
 
@@ -104,6 +112,27 @@ interface Wanted {
   gone?: string;
 }
 
+interface RowEdits<Row> {
+  rows: readonly Row[];
+  rowKey: (row: Row) => string;
+  disabled: boolean | undefined;
+  max: number;
+  setOpen: DisclosureSet["setOpen"];
+  change: (rows: Row[]) => void;
+}
+
+function RepeaterAdd<Row>({
+  render,
+  insert,
+  position,
+}: {
+  render: NonNullable<RepeaterProps<Row>["renderAdd"]>;
+  insert: (row: Row) => void;
+  position: number;
+}) {
+  return render(insert, position);
+}
+
 function ToolIcon({ path }: { path: string }) {
   return (
     <svg
@@ -162,8 +191,31 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
   const handled = useRef<Wanted | null>(null);
   const id = useId();
   const [wanted, setWanted] = useState<Wanted | null>(null);
+  const edits = useRef<RowEdits<Row> | null>(null);
   const full = rows.length >= max;
   const hasError = error !== undefined && error !== null && error !== false && error !== "";
+
+  useLayoutEffect(() => {
+    const current: RowEdits<Row> = {
+      rows,
+      rowKey,
+      disabled,
+      max,
+      setOpen: disclosure.setOpen,
+      change(next) {
+        // Changes made together build on one another. The parent's next render owns the result.
+        current.rows = next;
+        queueMicrotask(() => {
+          if (current.rows === next) current.rows = rows;
+        });
+        onChange(next);
+      },
+    };
+    edits.current = current;
+    return () => {
+      edits.current = null;
+    };
+  });
 
   // A new row takes focus in its first field; after a removal its neighbour's header does.
   useEffect(() => {
@@ -185,12 +237,28 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
     (field ?? focusableChildren(target)[0])?.focus();
   });
 
-  const insert = (row: Row, position: number) => {
-    if (disabled || full) return;
-    const key = rowKey(row);
+  const insert = (row: Row, anchor: string | null, after = false) => {
+    const current = edits.current;
+    if (!current || current.disabled || current.rows.length >= current.max) return;
+    const at =
+      anchor === null
+        ? current.rows.length
+        : current.rows.findIndex((candidate) => current.rowKey(candidate) === anchor);
+    if (at < 0) return;
+    const position = after ? at + 1 : at;
+    const key = current.rowKey(row);
     setWanted({ key });
-    disclosure.setOpen(key, true);
-    onChange([...rows.slice(0, position), row, ...rows.slice(position)]);
+    current.setOpen(key, true);
+    current.change([...current.rows.slice(0, position), row, ...current.rows.slice(position)]);
+  };
+  const update = (key: string, row: Row) => {
+    const current = edits.current;
+    if (!current || current.disabled) return;
+    const at = current.rows.findIndex((candidate) => current.rowKey(candidate) === key);
+    if (at < 0) return;
+    const next = [...current.rows];
+    next[at] = row;
+    current.change(next);
   };
   const remove = (index: number) => {
     const row = rows[index];
@@ -203,7 +271,12 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
   };
 
   const addControl = (position: number, between: boolean) => {
-    if (renderAdd) return renderAdd((row) => insert(row, position), position);
+    const anchor = between ? (keys[position] ?? null) : null;
+    if (renderAdd) {
+      return (
+        <RepeaterAdd render={renderAdd} insert={(row) => insert(row, anchor)} position={position} />
+      );
+    }
     if (!createRow) return null;
     return between ? (
       <button
@@ -211,7 +284,7 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
         className="rc-repeater-insert-button"
         aria-label={labels.insert(position + 1)}
         disabled={disabled || full}
-        onClick={() => insert(createRow(), position)}
+        onClick={() => insert(createRow(), anchor)}
       >
         <ToolIcon path={ADD_PATH} />
       </button>
@@ -220,7 +293,7 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
         type="button"
         className="rc-button"
         disabled={disabled || full}
-        onClick={() => insert(createRow(), position)}
+        onClick={() => insert(createRow(), anchor)}
       >
         {labels.add}
       </button>
@@ -240,7 +313,7 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
             aria-label={labels.duplicate(name)}
             title={labels.duplicate(name)}
             disabled={disabled || full}
-            onClick={() => insert(duplicateRow(row), index + 1)}
+            onClick={() => insert(duplicateRow(row), rowKey(row), true)}
           >
             <ToolIcon path={COPY_PATH} />
           </button>
@@ -312,7 +385,7 @@ export function Repeater<Row>(props: RepeaterProps<Row>) {
           const fields = renderRow(row, {
             index,
             count: rows.length,
-            update: (next) => onChange(rows.map((other, at) => (at === index ? next : other))),
+            update: (next) => update(key, next),
           });
           return (
             <Fragment>

@@ -1933,9 +1933,10 @@ select.rc-input {
   position: fixed;
   z-index: 60;
   inset: auto;
+  box-sizing: border-box;
   width: var(--rc-admin-popover-width, 440px);
   max-width: calc(100vw - 16px);
-  max-height: min(520px, calc(100dvh - 16px));
+  max-height: min(520px, calc(100dvh - 16px), var(--_popover-room, 100dvh));
   margin: 0;
   padding: 12px;
   overflow: auto;

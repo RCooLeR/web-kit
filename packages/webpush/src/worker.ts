@@ -263,7 +263,9 @@ async function answered(
     timer = setTimeout(() => resolve(false), ANSWER_TIMEOUT_MS);
   });
   try {
-    return await Promise.race([onAnswer(token).then(wasTaken, () => false), timeout]);
+    return await Promise.race([onAnswer(token).then(wasTaken), timeout]);
+  } catch {
+    return false;
   } finally {
     clearTimeout(timer);
   }

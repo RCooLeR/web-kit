@@ -271,12 +271,14 @@ describe("Modal", () => {
   function Nested({
     onCloseOuter,
     onCloseInner,
+    initiallyNested = false,
   }: {
     onCloseOuter: () => void;
     onCloseInner: () => void;
+    initiallyNested?: boolean;
   }) {
     const [outer, setOuter] = useState(true);
-    const [inner, setInner] = useState(false);
+    const [inner, setInner] = useState(initiallyNested);
     return (
       <Modal
         open={outer}
@@ -329,6 +331,24 @@ describe("Modal", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onCloseOuter).toHaveBeenCalledOnce();
+  });
+
+  it("gives the inner dialog priority when both dialogs mount together", async () => {
+    vi.useFakeTimers();
+    const onCloseOuter = vi.fn();
+    const onCloseInner = vi.fn();
+    render(<Nested onCloseOuter={onCloseOuter} onCloseInner={onCloseInner} initiallyNested />);
+    await act(() => vi.runAllTimersAsync());
+    const confirm = screen.getByRole("button", { name: "Close confirm" });
+    const outer = screen.getByRole("button", { name: "Close edit" });
+    expect(document.activeElement).toBe(confirm);
+    screen.getByRole("button", { name: "Yes" }).focus();
+    fireEvent.keyDown(document, { key: "Tab" });
+    expect(document.activeElement).toBe(confirm);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onCloseInner).toHaveBeenCalledOnce();
+    expect(onCloseOuter).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(outer);
   });
 });
 

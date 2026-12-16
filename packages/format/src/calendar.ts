@@ -7,21 +7,32 @@ function parts(date: string): [year: number, month: number, day: number] {
   return [year, month, day];
 }
 
-function utc(date: string): Date {
-  const [year, month, day] = parts(date);
-  return new Date(Date.UTC(year, month - 1, day));
+function utcDate(year: number, month: number, day: number): Date {
+  const value = new Date(0);
+  value.setUTCFullYear(year, month - 1, day);
+  return value;
 }
 
-/** The YYYY-MM-DD date `days` after (or, when negative, before) `date`. */
+function utc(date: string): Date {
+  return utcDate(...parts(date));
+}
+
+/** The YYYY-MM-DD date `days` after (or before) `date`. Throws outside years 0000–9999. */
 export function addDays(date: string, days: number): string {
   const [year, month, day] = parts(date);
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+  const value = utcDate(year, month, day + days);
+  const movedYear = value.getUTCFullYear();
+  if (movedYear < 0 || movedYear > 9999) throw new RangeError("Calendar date is out of range");
+  return value.toISOString().slice(0, 10);
 }
 
 /** Every date from `from` to `to`, both included; empty when `to` is before `from`. */
 export function dateRange(from: string, to: string): string[] {
   const dates: string[] = [];
-  for (let date = from; date <= to; date = addDays(date, 1)) dates.push(date);
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    dates.push(date);
+    if (date === to) break;
+  }
   return dates;
 }
 
@@ -49,7 +60,7 @@ export function formatCalendarDate(date: string, locale: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|T|\s)/.exec(date);
   if (!match) return date;
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const value = new Date(Date.UTC(year, month - 1, day));
+  const value = utcDate(year, month, day);
   const isReal =
     value.getUTCFullYear() === year &&
     value.getUTCMonth() === month - 1 &&

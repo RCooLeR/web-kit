@@ -9,6 +9,8 @@ afterEach(() => {
   cleanup();
   window.localStorage.clear();
   vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("Popover", () => {
@@ -63,5 +65,24 @@ describe("Popover", () => {
     await act(() => vi.runAllTimersAsync());
     fireEvent.click(screen.getByRole("button", { name: "Hero" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Elsewhere"));
+  });
+
+  it("caps a tall panel to the room beside the anchor and repositions it on scroll", () => {
+    vi.stubGlobal("innerHeight", 640);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(500);
+    render(<Adder />);
+    const anchor = screen.getByRole("button", { name: "Add module" });
+    const rect = vi
+      .spyOn(anchor, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, 310, 40, 40));
+    fireEvent.click(anchor);
+    const panel = screen.getByRole("dialog");
+    expect(panel.style.getPropertyValue("--_popover-room")).toBe("298px");
+    expect(panel.style.top).toBe("8px");
+
+    rect.mockReturnValue(new DOMRect(0, 250, 40, 40));
+    fireEvent.scroll(window);
+    expect(panel.style.getPropertyValue("--_popover-room")).toBe("338px");
+    expect(panel.style.top).toBe("294px");
   });
 });

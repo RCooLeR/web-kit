@@ -16,6 +16,7 @@ import {
 const SERVER_KEY =
   "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
 const ENDPOINT = "https://push.example.test/send/this-browser";
+const ORIGIN = "https://app.example.test";
 
 function backend(publicKey = SERVER_KEY) {
   return {
@@ -37,31 +38,48 @@ function subscription(key: Uint8Array = decodeKey(SERVER_KEY)) {
 
 type FakeSubscription = ReturnType<typeof subscription>;
 
+function worker(state: ServiceWorkerState, scriptURL = `${ORIGIN}/sw.js`) {
+  return Object.assign(new EventTarget(), { state, scriptURL });
+}
+
 /** Installs a browser with the given permission and, optionally, an existing subscription. */
-function browser(permission: NotificationPermission, existing: FakeSubscription | null = null) {
+function browser(
+  permission: NotificationPermission,
+  existing: FakeSubscription | null = null,
+  scope = `${ORIGIN}/`,
+  installing: ReturnType<typeof worker> | null = null,
+) {
   const created = subscription();
+  let current = existing;
   const pushManager = {
-    getSubscription: vi.fn(() => Promise.resolve(existing)),
-    subscribe: vi.fn(() => Promise.resolve(created)),
+    getSubscription: vi.fn(() => Promise.resolve(current)),
+    subscribe: vi.fn(() => {
+      current = created;
+      return Promise.resolve(created);
+    }),
   };
   const registration = {
+    scope,
     pushManager,
-    active: { scriptURL: "https://app.example.test/sw.js" },
+    active: installing ? null : worker("activated"),
+    installing,
     update: vi.fn(() => Promise.resolve()),
   };
   const serviceWorker = {
     register: vi.fn(() => Promise.resolve(registration)),
     ready: Promise.resolve(registration),
-    getRegistration: vi.fn(() => Promise.resolve(registration)),
+    getRegistration: vi.fn((_scope?: string) => Promise.resolve(registration)),
   };
   const notification = { permission, requestPermission: vi.fn(() => Promise.resolve(permission)) };
   vi.stubGlobal("navigator", { serviceWorker });
   vi.stubGlobal("window", { PushManager: {}, Notification: notification });
+  vi.stubGlobal("document", { baseURI: `${ORIGIN}/settings` });
   vi.stubGlobal("Notification", notification);
-  return { pushManager, serviceWorker, notification, created };
+  return { pushManager, serviceWorker, notification, created, registration };
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -129,6 +147,8 @@ describe("pushStatus", () => {
     browser("granted");
     await expect(pushStatus(options)).resolves.toBe("off");
     browser("granted", subscription());
+    await expect(pushStatus(options)).resolves.toBe("off");
+    await refreshPush({ backend: options.backend });
     await expect(pushStatus(options)).resolves.toBe("on");
   });
 
@@ -176,6 +196,24 @@ describe("enablePush", () => {
     expect(existing.unsubscribe).not.toHaveBeenCalled();
     expect(pushManager.subscribe).not.toHaveBeenCalled();
     expect(server.subscribe).toHaveBeenCalledOnce();
+  });
+
+  it("leaves push off until the server accepts the subscription and reuses it on retry", async () => {
+    const { pushManager } = browser("granted");
+    const server = backend();
+    server.subscribe.mockRejectedValueOnce(new Error("offline"));
+    const options = { backend: server, workerUrl: "/sw.js" };
+
+    await expect(enablePush(options)).rejects.toThrow("offline");
+    await expect(pushStatus(options)).resolves.toBe("off");
+    await expect(enablePush(options)).resolves.toBe("on");
+    await expect(pushStatus(options)).resolves.toBe("on");
+    expect(pushManager.subscribe).toHaveBeenCalledOnce();
+    await expect(pushStatus({ ...options, backend: backend() })).resolves.toBe("off");
+
+    server.subscribe.mockRejectedValueOnce(new Error("signed-in user could not be updated"));
+    await expect(refreshPush(options)).rejects.toThrow("signed-in user could not be updated");
+    await expect(pushStatus(options)).resolves.toBe("off");
   });
 
   it("replaces a subscription made with another key", async () => {
@@ -278,6 +316,60 @@ describe("refreshPush", () => {
 });
 
 describe("the service worker's registration", () => {
+  it("uses the configured scope even from a page with no active worker of its own", async () => {
+    vi.useFakeTimers();
+    const scope = `${ORIGIN}/push/`;
+    const activating = worker("installing");
+    const { serviceWorker, registration, pushManager, created } = browser(
+      "granted",
+      null,
+      scope,
+      activating,
+    );
+    serviceWorker.ready = new Promise(() => {});
+    const server = backend();
+    const options = { backend: server, workerUrl: "/sw.js", registration: { scope: "/push/" } };
+    const enabling = enablePush(options);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    registration.active = activating;
+    registration.installing = null;
+    activating.state = "activated";
+    activating.dispatchEvent(new Event("statechange"));
+    await expect(enabling).resolves.toBe("on");
+    await expect(pushStatus(options)).resolves.toBe("on");
+    await refreshPush(options);
+    await disablePush(options);
+    expect(created.unsubscribe).toHaveBeenCalledOnce();
+    expect(serviceWorker.getRegistration.mock.calls).toEqual([[scope], [scope], [scope]]);
+  });
+
+  it("does not use a parent registration when the requested worker has a narrower scope", async () => {
+    const existing = subscription();
+    browser("granted", existing);
+    const server = backend();
+    const options = { backend: server, workerUrl: "/push/sw.js" };
+    await refreshPush(options);
+    await disablePush(options);
+    expect(server.subscribe).not.toHaveBeenCalled();
+    expect(existing.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it("fails within the activation deadline when the worker stays installing", async () => {
+    vi.useFakeTimers();
+    const installing = worker("installing");
+    const listen = vi.spyOn(installing, "addEventListener");
+    const remove = vi.spyOn(installing, "removeEventListener");
+    const { pushManager } = browser("granted", null, `${ORIGIN}/`, installing);
+    const failed = expect(
+      enablePush({ backend: backend(), workerUrl: "/sw.js" }),
+    ).rejects.toBeInstanceOf(PushUnavailableError);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await failed;
+    expect(pushManager.subscribe).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledExactlyOnceWith("statechange", listen.mock.calls[0]?.[1]);
+  });
+
   it("is registered past the HTTP cache unless the app says otherwise", async () => {
     const { serviceWorker } = browser("granted");
     await enablePush({ backend: backend(), workerUrl: "/sw.js" });

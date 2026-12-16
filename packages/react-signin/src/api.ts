@@ -136,7 +136,7 @@ export interface SignInApi {
   signOut(): Promise<void>;
   federation(signal?: AbortSignal): Promise<FederationStatus>;
   /** Returns the issuer address to send the browser to. */
-  startFederation(input: FederationStart): Promise<string>;
+  startFederation(input: FederationStart, signal?: AbortSignal): Promise<string>;
   authenticator(signal?: AbortSignal): Promise<AuthenticatorStatus>;
   beginAuthenticator(): Promise<AuthenticatorSetup>;
   /** Turns it on; every session ends, this one too. */
@@ -166,8 +166,8 @@ export function createSignInApi(client: Client): SignInApi {
         throw error;
       }
     },
-    startFederation: (input) =>
-      client.request(startSchema, "POST", "/federation/start", { body: input }),
+    startFederation: (input, signal) =>
+      client.request(startSchema, "POST", "/federation/start", { body: input, signal }),
     authenticator: (signal) =>
       client.request(authenticatorSchema, "GET", "/session/authenticator", { signal }),
     beginAuthenticator: () =>

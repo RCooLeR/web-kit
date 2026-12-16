@@ -10,7 +10,8 @@
  * Where this browser stands:
  * - `unsupported`: it has no notifications for websites, or the server sends none;
  * - `blocked`: the user refused them for this site, and only the browser's settings undo that;
- * - `off` and `on`: can be switched here.
+ * - `off`: there is no subscription confirmed by the app server. Enabling can retry an existing one;
+ * - `on`: the browser has a current subscription that the app server accepted.
  */
 export type PushStatus = "unsupported" | "blocked" | "off" | "on";
 
@@ -60,7 +61,13 @@ export class PushUnavailableError extends Error {
 }
 
 export function isPushSupported(): boolean {
-  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  return (
+    typeof window !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window
+  );
 }
 
 /** Turns the server's key (URL-safe base64, which the browser API does not take) into bytes. */
@@ -77,9 +84,71 @@ export function isMadeWith(subscriptionKey: ArrayBuffer | null, key: Uint8Array)
   return made.length === key.length && made.every((byte, index) => byte === key[index]);
 }
 
-async function currentSubscription(): Promise<PushSubscription | null> {
-  const registration = await navigator.serviceWorker.getRegistration();
-  return (await registration?.pushManager.getSubscription()) ?? null;
+/** The configured worker can serve a different scope from the page showing the push controls. */
+async function findRegistration(
+  options: RefreshOptions,
+): Promise<ServiceWorkerRegistration | undefined> {
+  const { workerUrl, registration } = options;
+  const custom = registration?.scope;
+  const scope =
+    custom !== undefined
+      ? new URL(custom, document.baseURI).href
+      : workerUrl === undefined
+        ? undefined
+        : new URL("./", new URL(workerUrl, document.baseURI)).href;
+  const found = await navigator.serviceWorker.getRegistration(scope);
+  return scope === undefined || found?.scope === scope ? found : undefined;
+}
+
+const WORKER_ACTIVATION_TIMEOUT_MS = 15_000;
+
+function waitForActivation(registration: ServiceWorkerRegistration): Promise<void> {
+  if (registration.active?.state === "activated") return Promise.resolve();
+  const worker = registration.active ?? registration.waiting ?? registration.installing;
+  if (!worker) return Promise.reject(new PushUnavailableError());
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(
+      () => finish(new PushUnavailableError()),
+      WORKER_ACTIVATION_TIMEOUT_MS,
+    );
+    function finish(error?: PushUnavailableError) {
+      clearTimeout(timer);
+      worker?.removeEventListener("statechange", check);
+      if (error) reject(error);
+      else resolve();
+    }
+    function check() {
+      if (registration.active?.state === "activated") finish();
+      else if (worker?.state === "redundant") finish(new PushUnavailableError());
+    }
+    worker.addEventListener("statechange", check);
+    check();
+  });
+}
+
+interface SubscriptionReport {
+  endpoint: string;
+  key: Uint8Array<ArrayBuffer>;
+  confirmed: boolean;
+}
+
+const reports = new WeakMap<PushBackend, Map<string, SubscriptionReport>>();
+
+async function reportSubscription(
+  backend: PushBackend,
+  registration: ServiceWorkerRegistration,
+  subscription: PushSubscription,
+  key: Uint8Array<ArrayBuffer>,
+): Promise<void> {
+  let scopes = reports.get(backend);
+  if (!scopes) {
+    scopes = new Map();
+    reports.set(backend, scopes);
+  }
+  const report: SubscriptionReport = { endpoint: subscription.endpoint, key, confirmed: false };
+  scopes.set(registration.scope, report);
+  await backend.subscribe(subscription.toJSON());
+  report.confirmed = true;
 }
 
 /** The server's key, or undefined when the server sends no notifications. */
@@ -89,8 +158,8 @@ async function serverKey(backend: PushBackend): Promise<Uint8Array<ArrayBuffer> 
 }
 
 /**
- * Tells whether notifications reach this browser. A subscription made with a key the server no
- * longer has counts as off: nothing sent with the new key arrives.
+ * Tells whether notifications reach this browser. Use the same backend with enablePush and
+ * refreshPush. Refresh at app start and after sign-in to confirm the current user's subscription.
  */
 export async function pushStatus(options: PushOptions): Promise<PushStatus> {
   if (!isPushSupported()) return "unsupported";
@@ -98,8 +167,17 @@ export async function pushStatus(options: PushOptions): Promise<PushStatus> {
   if (key === undefined) return "unsupported";
   if (Notification.permission === "denied") return "blocked";
   if (Notification.permission !== "granted") return "off";
-  const subscription = await currentSubscription();
-  return subscription && isMadeWith(subscription.options.applicationServerKey, key) ? "on" : "off";
+  const registration = await findRegistration(options);
+  if (!registration) return "off";
+  const subscription = await registration.pushManager.getSubscription();
+  const report = reports.get(options.backend)?.get(registration.scope);
+  return subscription &&
+    isMadeWith(subscription.options.applicationServerKey, key) &&
+    report?.confirmed &&
+    report.endpoint === subscription.endpoint &&
+    isMadeWith(report.key.buffer, key)
+    ? "on"
+    : "off";
 }
 
 /**
@@ -116,13 +194,14 @@ export async function enablePush(options: PushOptions): Promise<PushStatus> {
   const key = await serverKey(options.backend);
   if (!key) return "unsupported";
 
+  let registration: ServiceWorkerRegistration;
   let subscription: PushSubscription;
   try {
-    const registration = await navigator.serviceWorker.register(
+    registration = await navigator.serviceWorker.register(
       options.workerUrl,
       registrationOptions(options),
     );
-    await navigator.serviceWorker.ready;
+    await waitForActivation(registration);
     const existing = await registration.pushManager.getSubscription();
     const isCurrent = existing !== null && isMadeWith(existing.options.applicationServerKey, key);
     if (existing && !isCurrent) await existing.unsubscribe();
@@ -135,19 +214,22 @@ export async function enablePush(options: PushOptions): Promise<PushStatus> {
   } catch {
     throw new PushUnavailableError();
   }
-  await options.backend.subscribe(subscription.toJSON());
+  await reportSubscription(options.backend, registration, subscription, key);
   return "on";
 }
 
 /** Turns notifications off in this browser and tells the server to forget its address. */
-export async function disablePush(options: Pick<PushOptions, "backend">): Promise<void> {
+export async function disablePush(options: RefreshOptions): Promise<void> {
   if (!isPushSupported()) return;
-  const subscription = await currentSubscription();
+  const registration = await findRegistration(options);
+  if (!registration) return;
+  const subscription = await registration.pushManager.getSubscription();
   if (!subscription) return;
   const { endpoint } = subscription;
   // The browser first, because it decides: once it has dropped the subscription nothing arrives
   // here, whatever the server still believes.
   await subscription.unsubscribe();
+  reports.get(options.backend)?.delete(registration.scope);
   // Telling the server only saves it a wasted attempt, so a failure here (offline, a session that
   // just ran out) is not the user's problem: the push service reports the address as gone at the
   // next notification, and the server forgets it then.
@@ -167,17 +249,20 @@ export async function disablePush(options: Pick<PushOptions, "backend">): Promis
  */
 export async function refreshPush(options: RefreshOptions): Promise<void> {
   if (!isPushSupported() || Notification.permission !== "granted") return;
-  let registration = await navigator.serviceWorker.getRegistration();
-  if (registration && options.workerUrl) {
+  let registration = await findRegistration(options);
+  if (!registration) return;
+  reports.get(options.backend)?.delete(registration.scope);
+  if (options.workerUrl) {
     registration = await currentWorker(registration, options.workerUrl, options);
   }
-  let subscription = (await registration?.pushManager.getSubscription()) ?? null;
-  if (!registration || !subscription) return;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) return;
   const key = await serverKey(options.backend);
   if (!key) return;
   if (!isMadeWith(subscription.options.applicationServerKey, key)) {
     const replaced = subscription.endpoint;
     try {
+      await waitForActivation(registration);
       await subscription.unsubscribe();
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
@@ -191,7 +276,7 @@ export async function refreshPush(options: RefreshOptions): Promise<void> {
       await options.backend.unsubscribe(replaced).catch(() => undefined);
     }
   }
-  await options.backend.subscribe(subscription.toJSON());
+  await reportSubscription(options.backend, registration, subscription, key);
 }
 
 /**
@@ -205,7 +290,7 @@ async function currentWorker(
 ): Promise<ServiceWorkerRegistration> {
   const running = registration.active?.scriptURL;
   try {
-    if (running && new URL(workerUrl, running).href !== running) {
+    if (running && new URL(workerUrl, document.baseURI).href !== running) {
       return await navigator.serviceWorker.register(workerUrl, registrationOptions(options));
     }
     await registration.update();

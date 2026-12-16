@@ -18,7 +18,7 @@ export interface TabPanelsProps {
   /** Accessible name of the tab row. */
   label: string;
   tabs: readonly TabPanelItem[];
-  /** The shown tab's key; the first tab when none matches. */
+  /** The shown tab's key. Falls back to the first enabled tab when possible. */
   current: string;
   onSelect: (key: string) => void;
   /** Keeps the other panels' content mounted, hidden, so their inputs keep their state. */
@@ -39,14 +39,12 @@ export function TabPanels({
 }: TabPanelsProps) {
   const id = useId();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const shown = Math.max(
-    tabs.findIndex((tab) => tab.key === current),
-    0,
-  );
+  const enabled = tabs.flatMap((tab, index) => (tab.disabled ? [] : [index]));
+  const requested = tabs.findIndex((tab) => tab.key === current);
+  const shown = enabled.includes(requested) ? requested : (enabled[0] ?? Math.max(requested, 0));
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const enabled = tabs.flatMap((tab, index) => (tab.disabled ? [] : [index]));
+    if (event.altKey || event.ctrlKey || event.metaKey || enabled.length === 0) return;
     const focused = buttons.current.findIndex((button) => button === document.activeElement);
     const at = enabled.indexOf(focused >= 0 ? focused : shown);
     const to =
@@ -80,7 +78,7 @@ export function TabPanels({
             id={`${id}-tab-${index}`}
             aria-selected={index === shown}
             aria-controls={`${id}-panel-${index}`}
-            tabIndex={index === shown ? 0 : -1}
+            tabIndex={index === shown && !tab.disabled ? 0 : -1}
             disabled={tab.disabled}
             className={cx("rc-tab", tab.invalid && "is-invalid")}
             onClick={() => onSelect(tab.key)}

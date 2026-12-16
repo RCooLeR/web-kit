@@ -17,10 +17,14 @@ const focusableSelector = [
 ].join(",");
 
 /**
- * The open traps, the one opened last at the end. Every trap listens on the document, so only the
- * last one answers keys: one Escape closes one dialog, and the dialogs behind it leave Tab alone.
+ * Open traps, with a nested panel above its ancestors even if it mounts in the same commit.
+ * Only the topmost panel answers keys.
  */
-const openTraps: object[] = [];
+const openTraps: { panel: HTMLElement }[] = [];
+
+function topTrap() {
+  return openTraps.findLast(({ panel }) => panel.isConnected);
+}
 
 /** Whether the browser draws the element: not under `hidden`, `display: none` and the like. */
 function isRendered(element: HTMLElement): boolean {
@@ -79,12 +83,17 @@ function focusedElement(): HTMLElement | null {
   return document.activeElement instanceof HTMLElement ? document.activeElement : null;
 }
 
+function focusFirst(panel: HTMLElement) {
+  const first = focusableChildren(panel)[0];
+  (first ?? panel).focus();
+}
+
 /**
  * While `open`: moves focus into the panel, unless something inside took it already (autoFocus),
  * keeps Tab and Shift+Tab inside it, and calls `onClose` on Escape. A key that a widget inside
  * used itself (`preventDefault`) is left to it. When it closes, focus returns to the element that
- * had it before, unless it has already moved elsewhere outside the panel. With dialogs open on top
- * of each other, only the one opened last does any of this.
+ * had it before, unless it has already moved elsewhere outside the panel. With several dialogs
+ * open, only the topmost one handles keys, and focus stays inside the next one when it closes.
  */
 export function useFocusTrap(
   open: boolean,
@@ -104,15 +113,14 @@ export function useFocusTrap(
     if (!panel) return undefined;
     const active = focusedElement();
     const previouslyFocused = active && panel.contains(active) ? openedFrom() : active;
+    const trap = { panel };
+    const inside = openTraps.findIndex((other) => panel.contains(other.panel));
+    openTraps.splice(inside < 0 ? openTraps.length : inside, 0, trap);
     const focusTimer = window.setTimeout(() => {
-      if (panel.contains(document.activeElement)) return;
-      const first = focusableChildren(panel)[0];
-      (first ?? panel).focus();
+      if (topTrap() === trap && !panel.contains(document.activeElement)) focusFirst(panel);
     }, 0);
-    const trap = {};
-    openTraps.push(trap);
     const onKeyDown = (event: KeyboardEvent) => {
-      if (openTraps[openTraps.length - 1] !== trap) return;
+      if (topTrap() !== trap) return;
       if (event.defaultPrevented || event.isComposing) return;
       if (event.key === "Escape") {
         event.preventDefault();
@@ -142,7 +150,14 @@ export function useFocusTrap(
       // Focus goes back unless it moved on already: a press elsewhere closed a popover, or the app
       // focused what the dialog just made.
       const now = document.activeElement;
-      if (!now || now === document.body || panel.contains(now)) previouslyFocused?.focus();
+      const next = topTrap()?.panel;
+      if (next) {
+        if (next.contains(now)) return;
+        if (next.contains(previouslyFocused)) previouslyFocused?.focus();
+        else focusFirst(next);
+      } else if (!now || now === document.body || panel.contains(now)) {
+        previouslyFocused?.focus();
+      }
     };
   }, [open, panelRef]);
 }

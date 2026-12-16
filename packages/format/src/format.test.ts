@@ -46,6 +46,15 @@ describe("formatDuration", () => {
 });
 
 describe("calendar dates", () => {
+  it("handles the first and last four-digit years without century shifts", () => {
+    expect(addDays("0099-12-31", 1)).toBe("0100-01-01");
+    expect(addDays("0000-02-28", 1)).toBe("0000-02-29");
+    expect(formatCalendarDate("0099-01-01", "en-US")).toBe("1/1/99");
+    expect(dateRange("9999-12-30", "9999-12-31")).toEqual(["9999-12-30", "9999-12-31"]);
+    expect(() => addDays("9999-12-31", 1)).toThrow(RangeError);
+    expect(() => addDays("0000-01-01", -1)).toThrow(RangeError);
+  });
+
   it("adds days across month and year ends", () => {
     expect(addDays("2026-11-30", 1)).toBe("2026-12-01");
     expect(addDays("2026-01-01", -1)).toBe("2025-12-31");

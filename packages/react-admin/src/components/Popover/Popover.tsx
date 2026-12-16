@@ -32,16 +32,24 @@ export interface PopoverProps {
 const EDGE_PX = 8;
 const GAP_PX = 4;
 
-/** Places the panel under its anchor, or above it when only there it fits. */
+/** Places the panel beside its anchor and fits its scrollable area into the available space. */
 function place(panel: HTMLElement, anchor: HTMLElement, end: boolean): void {
   const at = anchor.getBoundingClientRect();
+  panel.style.removeProperty("--_popover-room");
   const width = panel.offsetWidth;
   const height = panel.offsetHeight;
-  const below = at.bottom + GAP_PX;
-  const above = at.top - GAP_PX - height;
-  const top = below + height > window.innerHeight - EDGE_PX && above >= EDGE_PX ? above : below;
+  const belowTop = at.bottom + GAP_PX;
+  const below = window.innerHeight - EDGE_PX - belowTop;
+  const above = at.top - GAP_PX - EDGE_PX;
+  const flip = height > below && above > below;
+  const available = flip ? above : below;
+  const viewportRoom = Math.max(0, window.innerHeight - 2 * EDGE_PX);
+  const room = available > 0 ? Math.min(available, viewportRoom) : viewportRoom;
+  const shownHeight = Math.min(height, room);
+  const top = flip ? at.top - GAP_PX - shownHeight : belowTop;
   const left = end ? at.right - width : at.left;
-  panel.style.top = `${Math.max(top, EDGE_PX)}px`;
+  panel.style.setProperty("--_popover-room", `${room}px`);
+  panel.style.top = `${Math.max(Math.min(top, window.innerHeight - EDGE_PX - shownHeight), EDGE_PX)}px`;
   panel.style.left = `${Math.max(Math.min(left, window.innerWidth - width - EDGE_PX), EDGE_PX)}px`;
 }
 

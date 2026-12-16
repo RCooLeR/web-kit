@@ -69,6 +69,61 @@ describe("Repeater", () => {
     );
   });
 
+  it("applies delayed changes by row key to the latest order and limit", () => {
+    let add: ((row: Card) => void) | undefined;
+    let update: ((row: Card) => void) | undefined;
+    const change = vi.fn();
+    const first = { id: "a", title: "First" };
+    const second = { id: "b", title: "Second" };
+    const reordered = [{ ...second, title: "Edited" }, first];
+    const added = { id: "c", title: "Added" };
+    const editor = (rows: Card[], max: number) => (
+      <Repeater
+        label="Cards"
+        rows={rows}
+        rowKey={(row) => row.id}
+        rowName={(row) => row.id}
+        onChange={change}
+        max={max}
+        insertBetween
+        renderAdd={(insert, position) => (
+          <button
+            type="button"
+            onClick={() => {
+              add = insert;
+            }}
+          >
+            Add at {position}
+          </button>
+        )}
+        renderRow={(row, context) => (
+          <button
+            type="button"
+            onClick={() => {
+              update = context.update;
+            }}
+          >
+            Edit {row.id}
+          </button>
+        )}
+      />
+    );
+    const { rerender } = render(editor([first, second], 4));
+    fireEvent.click(screen.getByRole("button", { name: "Add at 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit a" }));
+    rerender(editor(reordered, 3));
+    act(() => {
+      add?.(added);
+      add?.({ id: "extra", title: "Beyond the limit" });
+    });
+    expect(change).toHaveBeenCalledExactlyOnceWith([added, ...reordered]);
+
+    rerender(editor([added, ...reordered], 3));
+    const edited = { ...first, title: "Edited first" };
+    act(() => update?.(edited));
+    expect(change).toHaveBeenLastCalledWith([added, reordered[0], edited]);
+  });
+
   it("keeps a row it may not remove, says why, and groups blocks by their row names", () => {
     const onChange = vi.fn();
     render(
