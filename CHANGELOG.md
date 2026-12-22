@@ -3,7 +3,7 @@
 The packages follow semantic versioning and share one version. Before 1.0 a minor version may
 change interfaces; such changes are listed here.
 
-## Unreleased
+## 0.4.4 (2026-12-22)
 
 Nothing is removed or renamed.
 
