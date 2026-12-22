@@ -3,6 +3,16 @@
 The packages follow semantic versioning and share one version. Before 1.0 a minor version may
 change interfaces; such changes are listed here.
 
+## Unreleased
+
+Nothing is removed or renamed.
+
+### Fixes
+
+- `react-admin`: at phone width an opened `ListTable` row shows its details under the title, in the
+  full width of the row, instead of in a narrow column beside it. Widths an app sets on its columns
+  do not apply to these lines.
+
 ## 0.4.3 (2026-12-16)
 
 Nothing is removed or renamed.

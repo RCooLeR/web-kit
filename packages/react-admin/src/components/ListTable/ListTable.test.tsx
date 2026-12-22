@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useListSelection } from "../../hooks/index.js";
 import { ListTable, type ListColumn } from "./ListTable.js";
+import adminCss from "../../admin.css?raw";
 
 afterEach(() => {
   cleanup();
@@ -160,6 +161,39 @@ describe("ListTable", () => {
     if (toggle) fireEvent.click(toggle);
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
     expect(toggle?.closest("tr")?.className).toContain("is-expanded");
+  });
+
+  it("stacks an opened row's cells under its title at phone width, beside the checkbox", () => {
+    const style = document.createElement("style");
+    // jsdom has no viewport width and applies only the rules for the screen: make the phone's those.
+    style.textContent = `${adminCss.replaceAll("@media (max-width: 760px)", "@media screen")}
+      .rc-list-table-wrap .rc-list-table .rc-column-author { width: 7rem; }`;
+    document.head.append(style);
+    try {
+      render(
+        <ListTable
+          label="Articles"
+          rows={items}
+          rowKey={(item) => item.id}
+          columns={columns}
+          selection={{ selected: new Set(), onChange: () => {} }}
+        />,
+      );
+      const toggle = screen.getAllByRole("button", { name: "Show more details" })[0];
+      if (toggle) fireEvent.click(toggle);
+      const cells = screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => [...row.children].map((cell) => getComputedStyle(cell)));
+      expect(cells.map((row) => row.map((cell) => cell.display))).toEqual([
+        ["table-cell", "block", "block"],
+        ["table-cell", "table-cell", "none"],
+      ]);
+      // A column width from the app would squeeze the line it became.
+      expect(cells[0]?.[2]?.width).toBe("auto");
+    } finally {
+      style.remove();
+    }
   });
 
   it("links sortable headers when sorting lives in the address", () => {

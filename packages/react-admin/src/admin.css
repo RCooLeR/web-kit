@@ -1163,9 +1163,25 @@ select.rc-input {
     display: none;
   }
 
+  /*
+   * An opened row stacks its cells, the primary one too: as a table cell it would keep the details
+   * beside it. Widths an app sets on its columns do not apply to these lines, and the row draws the
+   * border, so it stays one line across the checkbox.
+   */
+  .rc-list-table tbody tr + tr.is-expanded {
+    border-top: 1px solid var(--_border);
+  }
+
+  .rc-list-table tbody tr.is-expanded td.rc-column-primary {
+    display: block;
+    width: auto;
+    border-top: 0;
+  }
+
   .rc-list-table tbody tr.is-expanded td:not(.rc-column-primary) {
     position: relative;
     display: block;
+    width: auto;
     padding: 4px 10px 4px calc(35% + 10px);
     border-top: 0;
   }
